@@ -16,3 +16,23 @@ The API uses the following environment variables:
 | --- | --- | --- |
 | `APP_ENV` | `development` | `development`, `test`, `production` |
 | `HTTP_PORT` | `8080` | `1`–`65535` |
+
+## Running with Docker
+
+Copy `.env.example` to `.env`, then start all services:
+
+```bash
+docker compose up --build
+```
+
+The Compose stack contains:
+
+- API: `http://localhost:8080`
+- PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
+
+Stop the services without deleting PostgreSQL data:
+
+```bash
+docker compose down
+```
