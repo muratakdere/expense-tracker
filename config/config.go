@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 const (
@@ -15,6 +16,10 @@ const (
 	defaultDBPassword  = "expense_tracker_dev"
 	defaultDBName      = "expense_tracker"
 	defaultDBSSLMode   = "disable"
+	defaultDBMaxOpen   = 25
+	defaultDBMaxIdle   = 5
+	defaultDBLifetime  = 30 * time.Minute
+	defaultDBIdleTime  = 5 * time.Minute
 )
 
 // Config contains the application settings loaded from environment variables.
@@ -39,6 +44,14 @@ type DatabaseConfig struct {
 	Password string
 	Name     string
 	SSLMode  string
+	Pool     DatabasePoolConfig
+}
+
+type DatabasePoolConfig struct {
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
+	ConnMaxIdleTime time.Duration
 }
 
 // Load reads and validates the application configuration.
@@ -69,6 +82,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	databasePool, err := loadDatabasePoolConfig()
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		App: AppConfig{
 			Environment: environment,
@@ -83,6 +101,7 @@ func Load() (Config, error) {
 			Password: getEnv("DB_PASSWORD", defaultDBPassword),
 			Name:     getEnv("DB_NAME", defaultDBName),
 			SSLMode:  sslMode,
+			Pool:     databasePool,
 		},
 	}, nil
 }
@@ -105,6 +124,72 @@ func getIntEnv(key string, fallback int) (int, error) {
 	}
 
 	return parsedValue, nil
+}
+
+func getDurationEnv(key string, fallback time.Duration) (time.Duration, error) {
+	value := getEnv(key, fallback.String())
+
+	parsedValue, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a valid duration: %w", key, err)
+	}
+
+	return parsedValue, nil
+}
+
+func loadDatabasePoolConfig() (DatabasePoolConfig, error) {
+	maxOpenConns, err := getIntEnv("DB_MAX_OPEN_CONNS", defaultDBMaxOpen)
+	if err != nil {
+		return DatabasePoolConfig{}, err
+	}
+
+	maxIdleConns, err := getIntEnv("DB_MAX_IDLE_CONNS", defaultDBMaxIdle)
+	if err != nil {
+		return DatabasePoolConfig{}, err
+	}
+
+	connMaxLifetime, err := getDurationEnv("DB_CONN_MAX_LIFETIME", defaultDBLifetime)
+	if err != nil {
+		return DatabasePoolConfig{}, err
+	}
+
+	connMaxIdleTime, err := getDurationEnv("DB_CONN_MAX_IDLE_TIME", defaultDBIdleTime)
+	if err != nil {
+		return DatabasePoolConfig{}, err
+	}
+
+	pool := DatabasePoolConfig{
+		MaxOpenConns:    maxOpenConns,
+		MaxIdleConns:    maxIdleConns,
+		ConnMaxLifetime: connMaxLifetime,
+		ConnMaxIdleTime: connMaxIdleTime,
+	}
+
+	if err := validateDatabasePool(pool); err != nil {
+		return DatabasePoolConfig{}, err
+	}
+
+	return pool, nil
+}
+
+func validateDatabasePool(pool DatabasePoolConfig) error {
+	if pool.MaxOpenConns < 1 {
+		return fmt.Errorf("DB_MAX_OPEN_CONNS must be at least 1")
+	}
+	if pool.MaxIdleConns < 0 {
+		return fmt.Errorf("DB_MAX_IDLE_CONNS cannot be negative")
+	}
+	if pool.MaxIdleConns > pool.MaxOpenConns {
+		return fmt.Errorf("DB_MAX_IDLE_CONNS cannot exceed DB_MAX_OPEN_CONNS")
+	}
+	if pool.ConnMaxLifetime < 0 {
+		return fmt.Errorf("DB_CONN_MAX_LIFETIME cannot be negative")
+	}
+	if pool.ConnMaxIdleTime < 0 {
+		return fmt.Errorf("DB_CONN_MAX_IDLE_TIME cannot be negative")
+	}
+
+	return nil
 }
 
 func validateEnvironment(environment string) error {

@@ -31,6 +31,11 @@ func Open(ctx context.Context, cfg config.DatabaseConfig) (*Connection, error) {
 		return nil, fmt.Errorf("get database connection pool: %w", err)
 	}
 
+	sqlDB.SetMaxOpenConns(cfg.Pool.MaxOpenConns)
+	sqlDB.SetMaxIdleConns(cfg.Pool.MaxIdleConns)
+	sqlDB.SetConnMaxLifetime(cfg.Pool.ConnMaxLifetime)
+	sqlDB.SetConnMaxIdleTime(cfg.Pool.ConnMaxIdleTime)
+
 	if err := sqlDB.PingContext(ctx); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("ping PostgreSQL: %w", err)

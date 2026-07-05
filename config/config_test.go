@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestLoad(t *testing.T) {
 	tests := []struct {
@@ -82,17 +85,27 @@ func TestLoadDatabaseConfig(t *testing.T) {
 				Password: "expense_tracker_dev",
 				Name:     "expense_tracker",
 				SSLMode:  "disable",
+				Pool: DatabasePoolConfig{
+					MaxOpenConns:    25,
+					MaxIdleConns:    5,
+					ConnMaxLifetime: 30 * time.Minute,
+					ConnMaxIdleTime: 5 * time.Minute,
+				},
 			},
 		},
 		{
 			name: "loads custom database variables",
 			env: map[string]string{
-				"DB_HOST":     "postgres.internal",
-				"DB_PORT":     "5433",
-				"DB_USER":     "api_user",
-				"DB_PASSWORD": "secret",
-				"DB_NAME":     "finance",
-				"DB_SSL_MODE": "require",
+				"DB_HOST":               "postgres.internal",
+				"DB_PORT":               "5433",
+				"DB_USER":               "api_user",
+				"DB_PASSWORD":           "secret",
+				"DB_NAME":               "finance",
+				"DB_SSL_MODE":           "require",
+				"DB_MAX_OPEN_CONNS":     "40",
+				"DB_MAX_IDLE_CONNS":     "10",
+				"DB_CONN_MAX_LIFETIME":  "1h",
+				"DB_CONN_MAX_IDLE_TIME": "10m",
 			},
 			want: DatabaseConfig{
 				Host:     "postgres.internal",
@@ -101,6 +114,12 @@ func TestLoadDatabaseConfig(t *testing.T) {
 				Password: "secret",
 				Name:     "finance",
 				SSLMode:  "require",
+				Pool: DatabasePoolConfig{
+					MaxOpenConns:    40,
+					MaxIdleConns:    10,
+					ConnMaxLifetime: time.Hour,
+					ConnMaxIdleTime: 10 * time.Minute,
+				},
 			},
 		},
 		{
@@ -117,6 +136,28 @@ func TestLoadDatabaseConfig(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "rejects zero maximum open connections",
+			env: map[string]string{
+				"DB_MAX_OPEN_CONNS": "0",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects idle connections above open limit",
+			env: map[string]string{
+				"DB_MAX_OPEN_CONNS": "5",
+				"DB_MAX_IDLE_CONNS": "6",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects invalid connection lifetime",
+			env: map[string]string{
+				"DB_CONN_MAX_LIFETIME": "forever",
+			},
+			wantErr: true,
+		},
 	}
 
 	keys := []string{
@@ -126,6 +167,10 @@ func TestLoadDatabaseConfig(t *testing.T) {
 		"DB_PASSWORD",
 		"DB_NAME",
 		"DB_SSL_MODE",
+		"DB_MAX_OPEN_CONNS",
+		"DB_MAX_IDLE_CONNS",
+		"DB_CONN_MAX_LIFETIME",
+		"DB_CONN_MAX_IDLE_TIME",
 	}
 
 	for _, tt := range tests {

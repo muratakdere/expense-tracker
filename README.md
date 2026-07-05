@@ -22,6 +22,10 @@ The API uses the following environment variables:
 | `DB_PASSWORD` | `expense_tracker_dev` | PostgreSQL password |
 | `DB_NAME` | `expense_tracker` | PostgreSQL database |
 | `DB_SSL_MODE` | `disable` | PostgreSQL SSL mode |
+| `DB_MAX_OPEN_CONNS` | `25` | Maximum open DB connections |
+| `DB_MAX_IDLE_CONNS` | `5` | Maximum idle DB connections |
+| `DB_CONN_MAX_LIFETIME` | `30m` | Maximum connection lifetime |
+| `DB_CONN_MAX_IDLE_TIME` | `5m` | Maximum connection idle time |
 
 ## Running with Docker
 
