@@ -8,6 +8,12 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       HTTP_PORT: ${HTTP_PORT:-8080}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-expense_tracker}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-expense_tracker_dev}
+      DB_NAME: ${POSTGRES_DB:-expense_tracker}
+      DB_SSL_MODE: disable
     ports:
       - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     depends_on:

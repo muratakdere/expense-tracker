@@ -9,12 +9,19 @@ import (
 const (
 	defaultEnvironment = "development"
 	defaultHTTPPort    = 8080
+	defaultDBHost      = "localhost"
+	defaultDBPort      = 5432
+	defaultDBUser      = "expense_tracker"
+	defaultDBPassword  = "expense_tracker_dev"
+	defaultDBName      = "expense_tracker"
+	defaultDBSSLMode   = "disable"
 )
 
 // Config contains the application settings loaded from environment variables.
 type Config struct {
-	App  AppConfig
-	HTTP HTTPConfig
+	App      AppConfig
+	HTTP     HTTPConfig
+	Database DatabaseConfig
 }
 
 type AppConfig struct {
@@ -23,6 +30,15 @@ type AppConfig struct {
 
 type HTTPConfig struct {
 	Port int
+}
+
+type DatabaseConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	Name     string
+	SSLMode  string
 }
 
 // Load reads and validates the application configuration.
@@ -40,12 +56,33 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("HTTP_PORT must be between 1 and 65535")
 	}
 
+	databasePort, err := getIntEnv("DB_PORT", defaultDBPort)
+	if err != nil {
+		return Config{}, err
+	}
+	if databasePort < 1 || databasePort > 65535 {
+		return Config{}, fmt.Errorf("DB_PORT must be between 1 and 65535")
+	}
+
+	sslMode := getEnv("DB_SSL_MODE", defaultDBSSLMode)
+	if err := validateSSLMode(sslMode); err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		App: AppConfig{
 			Environment: environment,
 		},
 		HTTP: HTTPConfig{
 			Port: port,
+		},
+		Database: DatabaseConfig{
+			Host:     getEnv("DB_HOST", defaultDBHost),
+			Port:     databasePort,
+			User:     getEnv("DB_USER", defaultDBUser),
+			Password: getEnv("DB_PASSWORD", defaultDBPassword),
+			Name:     getEnv("DB_NAME", defaultDBName),
+			SSLMode:  sslMode,
 		},
 	}, nil
 }
@@ -76,5 +113,14 @@ func validateEnvironment(environment string) error {
 		return nil
 	default:
 		return fmt.Errorf("APP_ENV must be development, test, or production")
+	}
+}
+
+func validateSSLMode(sslMode string) error {
+	switch sslMode {
+	case "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
+		return nil
+	default:
+		return fmt.Errorf("DB_SSL_MODE has an unsupported value")
 	}
 }

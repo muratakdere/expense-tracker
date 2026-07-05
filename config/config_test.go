@@ -65,3 +65,89 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadDatabaseConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    DatabaseConfig
+		wantErr bool
+	}{
+		{
+			name: "uses database defaults",
+			want: DatabaseConfig{
+				Host:     "localhost",
+				Port:     5432,
+				User:     "expense_tracker",
+				Password: "expense_tracker_dev",
+				Name:     "expense_tracker",
+				SSLMode:  "disable",
+			},
+		},
+		{
+			name: "loads custom database variables",
+			env: map[string]string{
+				"DB_HOST":     "postgres.internal",
+				"DB_PORT":     "5433",
+				"DB_USER":     "api_user",
+				"DB_PASSWORD": "secret",
+				"DB_NAME":     "finance",
+				"DB_SSL_MODE": "require",
+			},
+			want: DatabaseConfig{
+				Host:     "postgres.internal",
+				Port:     5433,
+				User:     "api_user",
+				Password: "secret",
+				Name:     "finance",
+				SSLMode:  "require",
+			},
+		},
+		{
+			name: "rejects invalid database port",
+			env: map[string]string{
+				"DB_PORT": "70000",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects unsupported SSL mode",
+			env: map[string]string{
+				"DB_SSL_MODE": "sometimes",
+			},
+			wantErr: true,
+		},
+	}
+
+	keys := []string{
+		"DB_HOST",
+		"DB_PORT",
+		"DB_USER",
+		"DB_PASSWORD",
+		"DB_NAME",
+		"DB_SSL_MODE",
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, key := range keys {
+				t.Setenv(key, tt.env[key])
+			}
+
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Load() expected an error, got nil")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+			if cfg.Database != tt.want {
+				t.Errorf("Database = %#v, want %#v", cfg.Database, tt.want)
+			}
+		})
+	}
+}
