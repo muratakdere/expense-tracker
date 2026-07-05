@@ -1,0 +1,21 @@
+# Environment variables and local overrides
+.env
+.env.*
+!.env.example
+
+# Build and test artifacts
+bin/
+dist/
+coverage.out
+*.test
+*.exe
+
+# Editor and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local agent tooling
+.agents/
+.codex/
