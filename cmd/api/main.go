@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/muratakdere/expense-tracker/config"
@@ -49,9 +52,38 @@ func run() error {
 	address := fmt.Sprintf(":%d", cfg.HTTP.Port)
 	log.Printf("starting API in %s mode on %s", cfg.App.Environment, address)
 
-	if err := app.Listen(address); err != nil {
+	serverErrors := make(chan error, 1)
+	go func() {
+		serverErrors <- app.Listen(address)
+	}()
+
+	shutdownSignal, stopReceivingSignals := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stopReceivingSignals()
+
+	select {
+	case err := <-serverErrors:
+		if err == nil {
+			return nil
+		}
+
 		return fmt.Errorf("listen on %s: %w", address, err)
+	case <-shutdownSignal.Done():
+		log.Printf("shutdown signal received")
+		stopReceivingSignals()
 	}
+
+	shutdownContext, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
+
+	if err := app.ShutdownWithContext(shutdownContext); err != nil {
+		return fmt.Errorf("shutdown server: %w", err)
+	}
+
+	log.Printf("server stopped gracefully")
 
 	return nil
 }
