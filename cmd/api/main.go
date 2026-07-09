@@ -41,6 +41,14 @@ func run() error {
 
 	log.Printf("database connection established")
 
+	if cfg.App.Environment == "development" {
+		if err := database.AutoMigrate(databaseConnection.GORM); err != nil {
+			return fmt.Errorf("auto migrate database: %w", err)
+		}
+
+		log.Printf("database auto migration completed")
+	}
+
 	app := fiber.New()
 
 	app.Get("/health", func(c fiber.Ctx) error {

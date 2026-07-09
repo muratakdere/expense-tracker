@@ -16,6 +16,6 @@ type Transaction struct {
 	Date        time.Time       `gorm:"not null;index:idx_transactions_user_date,priority:2"`
 	Type        TransactionType `gorm:"type:varchar(10);not null;index:idx_transactions_user_type,priority:2;check:transactions_type_valid,type IN ('income','expense')"`
 
-	User     User     `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Category Category `gorm:"foreignKey:CategoryID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	User     User     `gorm:"foreignKey:UserID"`
+	Category Category `gorm:"foreignKey:CategoryID"`
 }
