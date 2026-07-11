@@ -19,6 +19,7 @@ var (
 	ErrInvalidLoginInput    = errors.New("invalid login input")
 	ErrEmailAlreadyExists   = errors.New("email already exists")
 	ErrInvalidCredentials   = errors.New("invalid credentials")
+	ErrUserNotFound         = errors.New("user not found")
 )
 
 type RegisterUserInput struct {
@@ -111,6 +112,18 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 		User:        user,
 		AccessToken: accessToken,
 	}, nil
+}
+
+func (s *AuthService) GetProfile(ctx context.Context, userID uint64) (*models.User, error) {
+	user, err := s.users.FindByID(ctx, userID)
+	if errors.Is(err, repositories.ErrUserNotFound) {
+		return nil, ErrUserNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find user by id: %w", err)
+	}
+
+	return user, nil
 }
 
 func normalizeAndValidateRegisterInput(input RegisterUserInput) (RegisterUserInput, error) {

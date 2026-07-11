@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/muratakdere/expense-tracker/dto"
+	"github.com/muratakdere/expense-tracker/middleware"
 	"github.com/muratakdere/expense-tracker/services"
 
 	"github.com/gofiber/fiber/v3"
@@ -82,5 +83,30 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": dto.NewLoginResponse(*result.User, result.AccessToken),
+	})
+}
+
+func (h *AuthHandler) Profile(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	user, err := h.authService.GetProfile(c.Context(), userID)
+	if errors.Is(err, services.ErrUserNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "user not found",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": dto.NewUserResponse(*user),
 	})
 }

@@ -3,6 +3,7 @@ package routes
 import (
 	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/handlers"
+	"github.com/muratakdere/expense-tracker/middleware"
 	"github.com/muratakdere/expense-tracker/repositories"
 	"github.com/muratakdere/expense-tracker/services"
 	"github.com/muratakdere/expense-tracker/utils"
@@ -23,4 +24,7 @@ func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/login", authHandler.Login)
+
+	protected := v1.Group("", middleware.JWTAuth(jwtManager))
+	protected.Get("/profile", authHandler.Profile)
 }
