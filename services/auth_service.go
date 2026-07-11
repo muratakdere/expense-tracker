@@ -1,0 +1,93 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/mail"
+	"strings"
+
+	"github.com/muratakdere/expense-tracker/models"
+	"github.com/muratakdere/expense-tracker/repositories"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+var (
+	ErrInvalidRegisterInput = errors.New("invalid register input")
+	ErrEmailAlreadyExists   = errors.New("email already exists")
+)
+
+type RegisterUserInput struct {
+	Name     string
+	Email    string
+	Password string
+	Age      int
+}
+
+type AuthService struct {
+	users repositories.UserRepository
+}
+
+func NewAuthService(users repositories.UserRepository) *AuthService {
+	return &AuthService{users: users}
+}
+
+func (s *AuthService) Register(ctx context.Context, input RegisterUserInput) (*models.User, error) {
+	normalizedInput, err := normalizeAndValidateRegisterInput(input)
+	if err != nil {
+		return nil, err
+	}
+
+	existingUser, err := s.users.FindByEmail(ctx, normalizedInput.Email)
+	if err != nil && !errors.Is(err, repositories.ErrUserNotFound) {
+		return nil, fmt.Errorf("find user by email: %w", err)
+	}
+	if existingUser != nil {
+		return nil, ErrEmailAlreadyExists
+	}
+
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(normalizedInput.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+
+	user := &models.User{
+		Name:         normalizedInput.Name,
+		Email:        normalizedInput.Email,
+		PasswordHash: string(passwordHash),
+		Age:          normalizedInput.Age,
+	}
+
+	if err := s.users.Create(ctx, user); err != nil {
+		return nil, fmt.Errorf("create user: %w", err)
+	}
+
+	return user, nil
+}
+
+func normalizeAndValidateRegisterInput(input RegisterUserInput) (RegisterUserInput, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+
+	if input.Name == "" {
+		return RegisterUserInput{}, fmt.Errorf("%w: name is required", ErrInvalidRegisterInput)
+	}
+	if len(input.Name) > 100 {
+		return RegisterUserInput{}, fmt.Errorf("%w: name must be at most 100 characters", ErrInvalidRegisterInput)
+	}
+	if _, err := mail.ParseAddress(input.Email); err != nil {
+		return RegisterUserInput{}, fmt.Errorf("%w: email is invalid", ErrInvalidRegisterInput)
+	}
+	if len(input.Email) > 255 {
+		return RegisterUserInput{}, fmt.Errorf("%w: email must be at most 255 characters", ErrInvalidRegisterInput)
+	}
+	if len(input.Password) < 8 {
+		return RegisterUserInput{}, fmt.Errorf("%w: password must be at least 8 characters", ErrInvalidRegisterInput)
+	}
+	if input.Age < 0 {
+		return RegisterUserInput{}, fmt.Errorf("%w: age cannot be negative", ErrInvalidRegisterInput)
+	}
+
+	return input, nil
+}
