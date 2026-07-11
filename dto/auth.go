@@ -26,6 +26,11 @@ type UserResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type LoginResponse struct {
+	User        UserResponse `json:"user"`
+	AccessToken string       `json:"access_token"`
+}
+
 func NewUserResponse(user models.User) UserResponse {
 	return UserResponse{
 		ID:        user.ID,
@@ -33,5 +38,12 @@ func NewUserResponse(user models.User) UserResponse {
 		Email:     user.Email,
 		Age:       user.Age,
 		CreatedAt: user.CreatedAt,
+	}
+}
+
+func NewLoginResponse(user models.User, accessToken string) LoginResponse {
+	return LoginResponse{
+		User:        NewUserResponse(user),
+		AccessToken: accessToken,
 	}
 }

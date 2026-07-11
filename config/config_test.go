@@ -196,3 +196,73 @@ func TestLoadDatabaseConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadJWTConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    JWTConfig
+		wantErr bool
+	}{
+		{
+			name: "uses jwt defaults",
+			want: JWTConfig{
+				Secret:         "development-secret-change-me",
+				AccessTokenTTL: 15 * time.Minute,
+			},
+		},
+		{
+			name: "loads custom jwt variables",
+			env: map[string]string{
+				"JWT_SECRET":           "custom-secret",
+				"JWT_ACCESS_TOKEN_TTL": "30m",
+			},
+			want: JWTConfig{
+				Secret:         "custom-secret",
+				AccessTokenTTL: 30 * time.Minute,
+			},
+		},
+		{
+			name: "rejects invalid ttl",
+			env: map[string]string{
+				"JWT_ACCESS_TOKEN_TTL": "forever",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects non-positive ttl",
+			env: map[string]string{
+				"JWT_ACCESS_TOKEN_TTL": "0s",
+			},
+			wantErr: true,
+		},
+	}
+
+	keys := []string{
+		"JWT_SECRET",
+		"JWT_ACCESS_TOKEN_TTL",
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, key := range keys {
+				t.Setenv(key, tt.env[key])
+			}
+
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Load() expected an error, got nil")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+			if cfg.JWT != tt.want {
+				t.Errorf("JWT = %#v, want %#v", cfg.JWT, tt.want)
+			}
+		})
+	}
+}

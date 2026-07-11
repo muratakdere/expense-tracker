@@ -9,6 +9,7 @@ import (
 
 	"github.com/muratakdere/expense-tracker/models"
 	"github.com/muratakdere/expense-tracker/repositories"
+	"github.com/muratakdere/expense-tracker/utils"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -32,12 +33,21 @@ type LoginUserInput struct {
 	Password string
 }
 
-type AuthService struct {
-	users repositories.UserRepository
+type LoginResult struct {
+	User        *models.User
+	AccessToken string
 }
 
-func NewAuthService(users repositories.UserRepository) *AuthService {
-	return &AuthService{users: users}
+type AuthService struct {
+	users      repositories.UserRepository
+	jwtManager *utils.JWTManager
+}
+
+func NewAuthService(users repositories.UserRepository, jwtManager *utils.JWTManager) *AuthService {
+	return &AuthService{
+		users:      users,
+		jwtManager: jwtManager,
+	}
 }
 
 func (s *AuthService) Register(ctx context.Context, input RegisterUserInput) (*models.User, error) {
@@ -73,7 +83,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterUserInput) (*m
 	return user, nil
 }
 
-func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*models.User, error) {
+func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginResult, error) {
 	normalizedInput, err := normalizeAndValidateLoginInput(input)
 	if err != nil {
 		return nil, err
@@ -92,7 +102,15 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*models.
 		return nil, ErrInvalidCredentials
 	}
 
-	return user, nil
+	accessToken, err := s.jwtManager.GenerateAccessToken(user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
+	}
+
+	return &LoginResult{
+		User:        user,
+		AccessToken: accessToken,
+	}, nil
 }
 
 func normalizeAndValidateRegisterInput(input RegisterUserInput) (RegisterUserInput, error) {

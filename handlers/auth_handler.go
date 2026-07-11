@@ -60,7 +60,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		})
 	}
 
-	user, err := h.authService.Login(c.Context(), services.LoginUserInput{
+	result, err := h.authService.Login(c.Context(), services.LoginUserInput{
 		Email:    request.Email,
 		Password: request.Password,
 	})
@@ -81,6 +81,6 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewUserResponse(*user),
+		"data": dto.NewLoginResponse(*result.User, result.AccessToken),
 	})
 }

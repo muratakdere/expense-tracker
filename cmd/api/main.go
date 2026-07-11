@@ -57,7 +57,7 @@ func run() error {
 			"status": "ok",
 		})
 	})
-	routes.Register(app, databaseConnection.GORM)
+	routes.Register(app, databaseConnection.GORM, cfg.JWT)
 
 	address := fmt.Sprintf(":%d", cfg.HTTP.Port)
 	log.Printf("starting API in %s mode on %s", cfg.App.Environment, address)

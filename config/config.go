@@ -20,6 +20,8 @@ const (
 	defaultDBMaxIdle   = 5
 	defaultDBLifetime  = 30 * time.Minute
 	defaultDBIdleTime  = 5 * time.Minute
+	defaultJWTSecret   = "development-secret-change-me"
+	defaultJWTTTL      = 15 * time.Minute
 )
 
 // Config contains the application settings loaded from environment variables.
@@ -27,6 +29,7 @@ type Config struct {
 	App      AppConfig
 	HTTP     HTTPConfig
 	Database DatabaseConfig
+	JWT      JWTConfig
 }
 
 type AppConfig struct {
@@ -52,6 +55,11 @@ type DatabasePoolConfig struct {
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
 	ConnMaxIdleTime time.Duration
+}
+
+type JWTConfig struct {
+	Secret         string
+	AccessTokenTTL time.Duration
 }
 
 // Load reads and validates the application configuration.
@@ -87,6 +95,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	jwtConfig, err := loadJWTConfig()
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		App: AppConfig{
 			Environment: environment,
@@ -103,6 +116,7 @@ func Load() (Config, error) {
 			SSLMode:  sslMode,
 			Pool:     databasePool,
 		},
+		JWT: jwtConfig,
 	}, nil
 }
 
@@ -187,6 +201,35 @@ func validateDatabasePool(pool DatabasePoolConfig) error {
 	}
 	if pool.ConnMaxIdleTime < 0 {
 		return fmt.Errorf("DB_CONN_MAX_IDLE_TIME cannot be negative")
+	}
+
+	return nil
+}
+
+func loadJWTConfig() (JWTConfig, error) {
+	accessTokenTTL, err := getDurationEnv("JWT_ACCESS_TOKEN_TTL", defaultJWTTTL)
+	if err != nil {
+		return JWTConfig{}, err
+	}
+
+	config := JWTConfig{
+		Secret:         getEnv("JWT_SECRET", defaultJWTSecret),
+		AccessTokenTTL: accessTokenTTL,
+	}
+
+	if err := validateJWTConfig(config); err != nil {
+		return JWTConfig{}, err
+	}
+
+	return config, nil
+}
+
+func validateJWTConfig(config JWTConfig) error {
+	if config.Secret == "" {
+		return fmt.Errorf("JWT_SECRET cannot be empty")
+	}
+	if config.AccessTokenTTL <= 0 {
+		return fmt.Errorf("JWT_ACCESS_TOKEN_TTL must be greater than zero")
 	}
 
 	return nil

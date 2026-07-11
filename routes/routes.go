@@ -1,17 +1,20 @@
 package routes
 
 import (
+	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/handlers"
 	"github.com/muratakdere/expense-tracker/repositories"
 	"github.com/muratakdere/expense-tracker/services"
+	"github.com/muratakdere/expense-tracker/utils"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
 )
 
-func Register(app *fiber.App, db *gorm.DB) {
+func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	userRepository := repositories.NewUserRepository(db)
-	authService := services.NewAuthService(userRepository)
+	jwtManager := utils.NewJWTManager(cfg)
+	authService := services.NewAuthService(userRepository, jwtManager)
 	authHandler := handlers.NewAuthHandler(authService)
 
 	api := app.Group("/api")

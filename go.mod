@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/gofiber/fiber/v3 v3.4.0
+	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/shopspring/decimal v1.4.0
 	golang.org/x/crypto v0.53.0
 	gorm.io/driver/postgres v1.6.0
