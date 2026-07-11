@@ -51,3 +51,36 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 		"data": dto.NewUserResponse(*user),
 	})
 }
+
+func (h *AuthHandler) Login(c fiber.Ctx) error {
+	var request dto.LoginRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid request body",
+		})
+	}
+
+	user, err := h.authService.Login(c.Context(), services.LoginUserInput{
+		Email:    request.Email,
+		Password: request.Password,
+	})
+	if errors.Is(err, services.ErrInvalidLoginInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if errors.Is(err, services.ErrInvalidCredentials) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "invalid credentials",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": dto.NewUserResponse(*user),
+	})
+}

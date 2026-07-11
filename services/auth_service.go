@@ -15,7 +15,9 @@ import (
 
 var (
 	ErrInvalidRegisterInput = errors.New("invalid register input")
+	ErrInvalidLoginInput    = errors.New("invalid login input")
 	ErrEmailAlreadyExists   = errors.New("email already exists")
+	ErrInvalidCredentials   = errors.New("invalid credentials")
 )
 
 type RegisterUserInput struct {
@@ -23,6 +25,11 @@ type RegisterUserInput struct {
 	Email    string
 	Password string
 	Age      int
+}
+
+type LoginUserInput struct {
+	Email    string
+	Password string
 }
 
 type AuthService struct {
@@ -66,6 +73,28 @@ func (s *AuthService) Register(ctx context.Context, input RegisterUserInput) (*m
 	return user, nil
 }
 
+func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*models.User, error) {
+	normalizedInput, err := normalizeAndValidateLoginInput(input)
+	if err != nil {
+		return nil, err
+	}
+
+	user, err := s.users.FindByEmail(ctx, normalizedInput.Email)
+	if errors.Is(err, repositories.ErrUserNotFound) {
+		return nil, ErrInvalidCredentials
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find user by email: %w", err)
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(normalizedInput.Password))
+	if err != nil {
+		return nil, ErrInvalidCredentials
+	}
+
+	return user, nil
+}
+
 func normalizeAndValidateRegisterInput(input RegisterUserInput) (RegisterUserInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
@@ -87,6 +116,19 @@ func normalizeAndValidateRegisterInput(input RegisterUserInput) (RegisterUserInp
 	}
 	if input.Age < 0 {
 		return RegisterUserInput{}, fmt.Errorf("%w: age cannot be negative", ErrInvalidRegisterInput)
+	}
+
+	return input, nil
+}
+
+func normalizeAndValidateLoginInput(input LoginUserInput) (LoginUserInput, error) {
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+
+	if _, err := mail.ParseAddress(input.Email); err != nil {
+		return LoginUserInput{}, fmt.Errorf("%w: email is invalid", ErrInvalidLoginInput)
+	}
+	if input.Password == "" {
+		return LoginUserInput{}, fmt.Errorf("%w: password is required", ErrInvalidLoginInput)
 	}
 
 	return input, nil

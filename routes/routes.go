@@ -19,4 +19,5 @@ func Register(app *fiber.App, db *gorm.DB) {
 	auth := v1.Group("/auth")
 
 	auth.Post("/register", authHandler.Register)
+	auth.Post("/login", authHandler.Login)
 }

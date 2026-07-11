@@ -13,6 +13,11 @@ type RegisterRequest struct {
 	Age      int    `json:"age"`
 }
 
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 type UserResponse struct {
 	ID        uint64    `json:"id"`
 	Name      string    `json:"name"`
