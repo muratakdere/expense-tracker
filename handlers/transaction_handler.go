@@ -66,3 +66,28 @@ func (h *TransactionHandler) Create(c fiber.Ctx) error {
 		"data": dto.NewTransactionResponse(*transaction),
 	})
 }
+
+func (h *TransactionHandler) List(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	transactions, err := h.transactionService.List(c.Context(), userID)
+	if errors.Is(err, services.ErrInvalidTransactionInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": dto.NewTransactionResponses(transactions),
+	})
+}

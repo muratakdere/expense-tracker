@@ -98,3 +98,12 @@ func TestNormalizeAndValidateCreateTransactionInput(t *testing.T) {
 		})
 	}
 }
+
+func TestTransactionServiceListRejectsMissingUserID(t *testing.T) {
+	service := NewTransactionService(nil, nil)
+
+	_, err := service.List(t.Context(), 0)
+	if !errors.Is(err, ErrInvalidTransactionInput) {
+		t.Fatalf("error = %v, want %v", err, ErrInvalidTransactionInput)
+	}
+}

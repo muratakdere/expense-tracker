@@ -82,6 +82,19 @@ func (s *TransactionService) Create(ctx context.Context, input CreateTransaction
 	return transaction, nil
 }
 
+func (s *TransactionService) List(ctx context.Context, userID uint64) ([]models.Transaction, error) {
+	if userID == 0 {
+		return nil, fmt.Errorf("%w: user id is required", ErrInvalidTransactionInput)
+	}
+
+	transactions, err := s.transactions.FindAllByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("find transactions by user id: %w", err)
+	}
+
+	return transactions, nil
+}
+
 func normalizeAndValidateCreateTransactionInput(input CreateTransactionInput) (normalizedCreateTransactionInput, error) {
 	input.Amount = strings.TrimSpace(input.Amount)
 	input.Description = strings.TrimSpace(input.Description)

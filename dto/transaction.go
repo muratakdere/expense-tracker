@@ -35,3 +35,12 @@ func NewTransactionResponse(transaction models.Transaction) TransactionResponse 
 		CreatedAt:   transaction.CreatedAt,
 	}
 }
+
+func NewTransactionResponses(transactions []models.Transaction) []TransactionResponse {
+	responses := make([]TransactionResponse, 0, len(transactions))
+	for _, transaction := range transactions {
+		responses = append(responses, NewTransactionResponse(transaction))
+	}
+
+	return responses
+}
