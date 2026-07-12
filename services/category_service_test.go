@@ -1,0 +1,70 @@
+package services
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestNormalizeAndValidateCreateCategoryInput(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   CreateCategoryInput
+		want    CreateCategoryInput
+		wantErr error
+	}{
+		{
+			name: "valid input is normalized",
+			input: CreateCategoryInput{
+				UserID: 12,
+				Name:   "  Market ",
+				Type:   " EXPENSE ",
+			},
+			want: CreateCategoryInput{
+				UserID: 12,
+				Name:   "Market",
+				Type:   "expense",
+			},
+		},
+		{
+			name: "missing user id",
+			input: CreateCategoryInput{
+				Name: "Market",
+				Type: "expense",
+			},
+			wantErr: ErrInvalidCategoryInput,
+		},
+		{
+			name: "missing name",
+			input: CreateCategoryInput{
+				UserID: 12,
+				Name:   "",
+				Type:   "expense",
+			},
+			wantErr: ErrInvalidCategoryInput,
+		},
+		{
+			name: "invalid type",
+			input: CreateCategoryInput{
+				UserID: 12,
+				Name:   "Market",
+				Type:   "saving",
+			},
+			wantErr: ErrInvalidCategoryInput,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeAndValidateCreateCategoryInput(tt.input)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got != tt.want {
+				t.Fatalf("input = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
