@@ -1,0 +1,68 @@
+package handlers
+
+import (
+	"errors"
+
+	"github.com/muratakdere/expense-tracker/dto"
+	"github.com/muratakdere/expense-tracker/middleware"
+	"github.com/muratakdere/expense-tracker/services"
+
+	"github.com/gofiber/fiber/v3"
+)
+
+type TransactionHandler struct {
+	transactionService *services.TransactionService
+}
+
+func NewTransactionHandler(transactionService *services.TransactionService) *TransactionHandler {
+	return &TransactionHandler{transactionService: transactionService}
+}
+
+func (h *TransactionHandler) Create(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	var request dto.CreateTransactionRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid request body",
+		})
+	}
+
+	transaction, err := h.transactionService.Create(c.Context(), services.CreateTransactionInput{
+		UserID:      userID,
+		CategoryID:  request.CategoryID,
+		Amount:      request.Amount,
+		Description: request.Description,
+		Date:        request.Date,
+		Type:        request.Type,
+	})
+	if errors.Is(err, services.ErrInvalidTransactionInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if errors.Is(err, services.ErrTransactionCategoryNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "category not found",
+		})
+	}
+	if errors.Is(err, services.ErrTransactionCategoryTypeMismatch) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "category type does not match transaction type",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"data": dto.NewTransactionResponse(*transaction),
+	})
+}

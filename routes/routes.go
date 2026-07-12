@@ -15,11 +15,14 @@ import (
 func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	userRepository := repositories.NewUserRepository(db)
 	categoryRepository := repositories.NewCategoryRepository(db)
+	transactionRepository := repositories.NewTransactionRepository(db)
 	jwtManager := utils.NewJWTManager(cfg)
 	authService := services.NewAuthService(userRepository, jwtManager)
 	categoryService := services.NewCategoryService(categoryRepository)
+	transactionService := services.NewTransactionService(transactionRepository, categoryRepository)
 	authHandler := handlers.NewAuthHandler(authService)
 	categoryHandler := handlers.NewCategoryHandler(categoryService)
+	transactionHandler := handlers.NewTransactionHandler(transactionService)
 
 	api := app.Group("/api")
 	v1 := api.Group("/v1")
@@ -34,4 +37,5 @@ func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	protected.Get("/categories", categoryHandler.List)
 	protected.Put("/categories/:id", categoryHandler.Update)
 	protected.Delete("/categories/:id", categoryHandler.Delete)
+	protected.Post("/transactions", transactionHandler.Create)
 }
