@@ -119,6 +119,29 @@ func (s *CategoryService) Update(ctx context.Context, input UpdateCategoryInput)
 	return category, nil
 }
 
+func (s *CategoryService) Delete(ctx context.Context, userID, categoryID uint64) error {
+	if userID == 0 {
+		return fmt.Errorf("%w: user id is required", ErrInvalidCategoryInput)
+	}
+	if categoryID == 0 {
+		return fmt.Errorf("%w: category id is required", ErrInvalidCategoryInput)
+	}
+
+	category, err := s.categories.FindByIDAndUserID(ctx, categoryID, userID)
+	if errors.Is(err, repositories.ErrCategoryNotFound) {
+		return ErrCategoryNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("find category by id and user id: %w", err)
+	}
+
+	if err := s.categories.Delete(ctx, category); err != nil {
+		return fmt.Errorf("delete category: %w", err)
+	}
+
+	return nil
+}
+
 func normalizeAndValidateCreateCategoryInput(input CreateCategoryInput) (CreateCategoryInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Type = strings.ToLower(strings.TrimSpace(input.Type))

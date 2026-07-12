@@ -136,3 +136,33 @@ func TestNormalizeAndValidateUpdateCategoryInput(t *testing.T) {
 		})
 	}
 }
+
+func TestCategoryServiceDeleteRejectsMissingIDs(t *testing.T) {
+	tests := []struct {
+		name       string
+		userID     uint64
+		categoryID uint64
+	}{
+		{
+			name:       "missing user id",
+			userID:     0,
+			categoryID: 12,
+		},
+		{
+			name:       "missing category id",
+			userID:     12,
+			categoryID: 0,
+		},
+	}
+
+	service := NewCategoryService(nil)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := service.Delete(t.Context(), tt.userID, tt.categoryID)
+			if !errors.Is(err, ErrInvalidCategoryInput) {
+				t.Fatalf("error = %v, want %v", err, ErrInvalidCategoryInput)
+			}
+		})
+	}
+}

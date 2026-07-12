@@ -138,3 +138,38 @@ func (h *CategoryHandler) Update(c fiber.Ctx) error {
 		"data": dto.NewCategoryResponse(*category),
 	})
 }
+
+func (h *CategoryHandler) Delete(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	categoryID, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || categoryID == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid category id",
+		})
+	}
+
+	err = h.categoryService.Delete(c.Context(), userID, categoryID)
+	if errors.Is(err, services.ErrInvalidCategoryInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if errors.Is(err, services.ErrCategoryNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "category not found",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
+}
