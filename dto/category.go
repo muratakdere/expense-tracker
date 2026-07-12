@@ -11,6 +11,11 @@ type CreateCategoryRequest struct {
 	Type string `json:"type"`
 }
 
+type UpdateCategoryRequest struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
 type CategoryResponse struct {
 	ID        uint64                 `json:"id"`
 	Name      string                 `json:"name"`

@@ -13,12 +13,20 @@ import (
 var (
 	ErrInvalidCategoryInput  = errors.New("invalid category input")
 	ErrCategoryAlreadyExists = errors.New("category already exists")
+	ErrCategoryNotFound      = errors.New("category not found")
 )
 
 type CreateCategoryInput struct {
 	UserID uint64
 	Name   string
 	Type   string
+}
+
+type UpdateCategoryInput struct {
+	UserID     uint64
+	CategoryID uint64
+	Name       string
+	Type       string
 }
 
 type CategoryService struct {
@@ -74,6 +82,43 @@ func (s *CategoryService) List(ctx context.Context, userID uint64) ([]models.Cat
 	return categories, nil
 }
 
+func (s *CategoryService) Update(ctx context.Context, input UpdateCategoryInput) (*models.Category, error) {
+	normalizedInput, err := normalizeAndValidateUpdateCategoryInput(input)
+	if err != nil {
+		return nil, err
+	}
+
+	category, err := s.categories.FindByIDAndUserID(ctx, normalizedInput.CategoryID, normalizedInput.UserID)
+	if errors.Is(err, repositories.ErrCategoryNotFound) {
+		return nil, ErrCategoryNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find category by id and user id: %w", err)
+	}
+
+	existingCategory, err := s.categories.FindByUserIDNameAndType(
+		ctx,
+		normalizedInput.UserID,
+		normalizedInput.Name,
+		models.TransactionType(normalizedInput.Type),
+	)
+	if err != nil && !errors.Is(err, repositories.ErrCategoryNotFound) {
+		return nil, fmt.Errorf("find category by user name and type: %w", err)
+	}
+	if existingCategory != nil && existingCategory.ID != category.ID {
+		return nil, ErrCategoryAlreadyExists
+	}
+
+	category.Name = normalizedInput.Name
+	category.Type = models.TransactionType(normalizedInput.Type)
+
+	if err := s.categories.Update(ctx, category); err != nil {
+		return nil, fmt.Errorf("update category: %w", err)
+	}
+
+	return category, nil
+}
+
 func normalizeAndValidateCreateCategoryInput(input CreateCategoryInput) (CreateCategoryInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Type = strings.ToLower(strings.TrimSpace(input.Type))
@@ -89,6 +134,29 @@ func normalizeAndValidateCreateCategoryInput(input CreateCategoryInput) (CreateC
 	}
 	if !models.TransactionType(input.Type).IsValid() {
 		return CreateCategoryInput{}, fmt.Errorf("%w: type must be income or expense", ErrInvalidCategoryInput)
+	}
+
+	return input, nil
+}
+
+func normalizeAndValidateUpdateCategoryInput(input UpdateCategoryInput) (UpdateCategoryInput, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.Type = strings.ToLower(strings.TrimSpace(input.Type))
+
+	if input.UserID == 0 {
+		return UpdateCategoryInput{}, fmt.Errorf("%w: user id is required", ErrInvalidCategoryInput)
+	}
+	if input.CategoryID == 0 {
+		return UpdateCategoryInput{}, fmt.Errorf("%w: category id is required", ErrInvalidCategoryInput)
+	}
+	if input.Name == "" {
+		return UpdateCategoryInput{}, fmt.Errorf("%w: name is required", ErrInvalidCategoryInput)
+	}
+	if len(input.Name) > 80 {
+		return UpdateCategoryInput{}, fmt.Errorf("%w: name must be at most 80 characters", ErrInvalidCategoryInput)
+	}
+	if !models.TransactionType(input.Type).IsValid() {
+		return UpdateCategoryInput{}, fmt.Errorf("%w: type must be income or expense", ErrInvalidCategoryInput)
 	}
 
 	return input, nil

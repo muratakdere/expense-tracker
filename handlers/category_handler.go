@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/muratakdere/expense-tracker/dto"
 	"github.com/muratakdere/expense-tracker/middleware"
@@ -81,5 +82,59 @@ func (h *CategoryHandler) List(c fiber.Ctx) error {
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": dto.NewCategoryResponses(categories),
+	})
+}
+
+func (h *CategoryHandler) Update(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	categoryID, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || categoryID == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid category id",
+		})
+	}
+
+	var request dto.UpdateCategoryRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid request body",
+		})
+	}
+
+	category, err := h.categoryService.Update(c.Context(), services.UpdateCategoryInput{
+		UserID:     userID,
+		CategoryID: categoryID,
+		Name:       request.Name,
+		Type:       request.Type,
+	})
+	if errors.Is(err, services.ErrInvalidCategoryInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if errors.Is(err, services.ErrCategoryNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "category not found",
+		})
+	}
+	if errors.Is(err, services.ErrCategoryAlreadyExists) {
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+			"error": "category already exists",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": dto.NewCategoryResponse(*category),
 	})
 }

@@ -77,3 +77,62 @@ func TestCategoryServiceListRejectsMissingUserID(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrInvalidCategoryInput)
 	}
 }
+
+func TestNormalizeAndValidateUpdateCategoryInput(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   UpdateCategoryInput
+		want    UpdateCategoryInput
+		wantErr error
+	}{
+		{
+			name: "valid input is normalized",
+			input: UpdateCategoryInput{
+				UserID:     12,
+				CategoryID: 34,
+				Name:       "  Salary ",
+				Type:       " INCOME ",
+			},
+			want: UpdateCategoryInput{
+				UserID:     12,
+				CategoryID: 34,
+				Name:       "Salary",
+				Type:       "income",
+			},
+		},
+		{
+			name: "missing category id",
+			input: UpdateCategoryInput{
+				UserID: 12,
+				Name:   "Salary",
+				Type:   "income",
+			},
+			wantErr: ErrInvalidCategoryInput,
+		},
+		{
+			name: "invalid type",
+			input: UpdateCategoryInput{
+				UserID:     12,
+				CategoryID: 34,
+				Name:       "Salary",
+				Type:       "saving",
+			},
+			wantErr: ErrInvalidCategoryInput,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeAndValidateUpdateCategoryInput(tt.input)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got != tt.want {
+				t.Fatalf("input = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
