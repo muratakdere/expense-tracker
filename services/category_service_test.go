@@ -68,3 +68,12 @@ func TestNormalizeAndValidateCreateCategoryInput(t *testing.T) {
 		})
 	}
 }
+
+func TestCategoryServiceListRejectsMissingUserID(t *testing.T) {
+	service := NewCategoryService(nil)
+
+	_, err := service.List(t.Context(), 0)
+	if !errors.Is(err, ErrInvalidCategoryInput) {
+		t.Fatalf("error = %v, want %v", err, ErrInvalidCategoryInput)
+	}
+}

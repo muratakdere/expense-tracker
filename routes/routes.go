@@ -31,4 +31,5 @@ func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	protected := v1.Group("", middleware.JWTAuth(jwtManager))
 	protected.Get("/profile", authHandler.Profile)
 	protected.Post("/categories", categoryHandler.Create)
+	protected.Get("/categories", categoryHandler.List)
 }

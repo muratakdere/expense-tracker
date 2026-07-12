@@ -13,6 +13,7 @@ var ErrCategoryNotFound = errors.New("category not found")
 
 type CategoryRepository interface {
 	Create(ctx context.Context, category *models.Category) error
+	FindAllByUserID(ctx context.Context, userID uint64) ([]models.Category, error)
 	FindByUserIDNameAndType(ctx context.Context, userID uint64, name string, categoryType models.TransactionType) (*models.Category, error)
 }
 
@@ -26,6 +27,21 @@ func NewCategoryRepository(db *gorm.DB) *GormCategoryRepository {
 
 func (r *GormCategoryRepository) Create(ctx context.Context, category *models.Category) error {
 	return r.db.WithContext(ctx).Create(category).Error
+}
+
+func (r *GormCategoryRepository) FindAllByUserID(ctx context.Context, userID uint64) ([]models.Category, error) {
+	var categories []models.Category
+
+	err := r.db.WithContext(ctx).
+		Where("user_id = ?", userID).
+		Order("created_at DESC").
+		Find(&categories).
+		Error
+	if err != nil {
+		return nil, err
+	}
+
+	return categories, nil
 }
 
 func (r *GormCategoryRepository) FindByUserIDNameAndType(ctx context.Context, userID uint64, name string, categoryType models.TransactionType) (*models.Category, error) {

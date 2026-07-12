@@ -26,3 +26,12 @@ func NewCategoryResponse(category models.Category) CategoryResponse {
 		CreatedAt: category.CreatedAt,
 	}
 }
+
+func NewCategoryResponses(categories []models.Category) []CategoryResponse {
+	responses := make([]CategoryResponse, 0, len(categories))
+	for _, category := range categories {
+		responses = append(responses, NewCategoryResponse(category))
+	}
+
+	return responses
+}

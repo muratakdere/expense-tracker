@@ -61,6 +61,19 @@ func (s *CategoryService) Create(ctx context.Context, input CreateCategoryInput)
 	return category, nil
 }
 
+func (s *CategoryService) List(ctx context.Context, userID uint64) ([]models.Category, error) {
+	if userID == 0 {
+		return nil, fmt.Errorf("%w: user id is required", ErrInvalidCategoryInput)
+	}
+
+	categories, err := s.categories.FindAllByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("find categories by user id: %w", err)
+	}
+
+	return categories, nil
+}
+
 func normalizeAndValidateCreateCategoryInput(input CreateCategoryInput) (CreateCategoryInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Type = strings.ToLower(strings.TrimSpace(input.Type))

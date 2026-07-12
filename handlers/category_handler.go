@@ -58,3 +58,28 @@ func (h *CategoryHandler) Create(c fiber.Ctx) error {
 		"data": dto.NewCategoryResponse(*category),
 	})
 }
+
+func (h *CategoryHandler) List(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	categories, err := h.categoryService.List(c.Context(), userID)
+	if errors.Is(err, services.ErrInvalidCategoryInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"data": dto.NewCategoryResponses(categories),
+	})
+}
