@@ -14,6 +14,14 @@ type CreateTransactionRequest struct {
 	Type        string `json:"type"`
 }
 
+type UpdateTransactionRequest struct {
+	CategoryID  uint64 `json:"category_id"`
+	Amount      string `json:"amount"`
+	Description string `json:"description"`
+	Date        string `json:"date"`
+	Type        string `json:"type"`
+}
+
 type TransactionResponse struct {
 	ID          uint64                 `json:"id"`
 	CategoryID  uint64                 `json:"category_id"`

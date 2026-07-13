@@ -2,15 +2,20 @@ package repositories
 
 import (
 	"context"
+	"errors"
 
 	"github.com/muratakdere/expense-tracker/models"
 
 	"gorm.io/gorm"
 )
 
+var ErrTransactionNotFound = errors.New("transaction not found")
+
 type TransactionRepository interface {
 	Create(ctx context.Context, transaction *models.Transaction) error
 	FindAllByUserID(ctx context.Context, userID uint64) ([]models.Transaction, error)
+	FindByIDAndUserID(ctx context.Context, id, userID uint64) (*models.Transaction, error)
+	Update(ctx context.Context, transaction *models.Transaction) error
 }
 
 type GormTransactionRepository struct {
@@ -39,4 +44,25 @@ func (r *GormTransactionRepository) FindAllByUserID(ctx context.Context, userID 
 	}
 
 	return transactions, nil
+}
+
+func (r *GormTransactionRepository) FindByIDAndUserID(ctx context.Context, id, userID uint64) (*models.Transaction, error) {
+	var transaction models.Transaction
+
+	err := r.db.WithContext(ctx).
+		Where("id = ? AND user_id = ?", id, userID).
+		First(&transaction).
+		Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrTransactionNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &transaction, nil
+}
+
+func (r *GormTransactionRepository) Update(ctx context.Context, transaction *models.Transaction) error {
+	return r.db.WithContext(ctx).Save(transaction).Error
 }
