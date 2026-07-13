@@ -40,4 +40,5 @@ func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	protected.Post("/transactions", transactionHandler.Create)
 	protected.Get("/transactions", transactionHandler.List)
 	protected.Put("/transactions/:id", transactionHandler.Update)
+	protected.Delete("/transactions/:id", transactionHandler.Delete)
 }

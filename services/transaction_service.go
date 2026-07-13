@@ -39,6 +39,11 @@ type UpdateTransactionInput struct {
 	Type          string
 }
 
+type DeleteTransactionInput struct {
+	UserID        uint64
+	TransactionID uint64
+}
+
 type normalizedCreateTransactionInput struct {
 	UserID      uint64
 	CategoryID  uint64
@@ -56,6 +61,11 @@ type normalizedUpdateTransactionInput struct {
 	Description   string
 	Date          time.Time
 	Type          models.TransactionType
+}
+
+type normalizedDeleteTransactionInput struct {
+	UserID        uint64
+	TransactionID uint64
 }
 
 type TransactionService struct {
@@ -154,6 +164,27 @@ func (s *TransactionService) Update(ctx context.Context, input UpdateTransaction
 	return transaction, nil
 }
 
+func (s *TransactionService) Delete(ctx context.Context, input DeleteTransactionInput) error {
+	normalizedInput, err := normalizeAndValidateDeleteTransactionInput(input)
+	if err != nil {
+		return err
+	}
+
+	transaction, err := s.transactions.FindByIDAndUserID(ctx, normalizedInput.TransactionID, normalizedInput.UserID)
+	if errors.Is(err, repositories.ErrTransactionNotFound) {
+		return ErrTransactionNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("find transaction by id and user id: %w", err)
+	}
+
+	if err := s.transactions.Delete(ctx, transaction); err != nil {
+		return fmt.Errorf("delete transaction: %w", err)
+	}
+
+	return nil
+}
+
 func normalizeAndValidateCreateTransactionInput(input CreateTransactionInput) (normalizedCreateTransactionInput, error) {
 	input.Amount = strings.TrimSpace(input.Amount)
 	input.Description = strings.TrimSpace(input.Description)
@@ -245,5 +276,19 @@ func normalizeAndValidateUpdateTransactionInput(input UpdateTransactionInput) (n
 		Description:   input.Description,
 		Date:          transactionDate,
 		Type:          transactionType,
+	}, nil
+}
+
+func normalizeAndValidateDeleteTransactionInput(input DeleteTransactionInput) (normalizedDeleteTransactionInput, error) {
+	if input.UserID == 0 {
+		return normalizedDeleteTransactionInput{}, fmt.Errorf("%w: user id is required", ErrInvalidTransactionInput)
+	}
+	if input.TransactionID == 0 {
+		return normalizedDeleteTransactionInput{}, fmt.Errorf("%w: transaction id is required", ErrInvalidTransactionInput)
+	}
+
+	return normalizedDeleteTransactionInput{
+		UserID:        input.UserID,
+		TransactionID: input.TransactionID,
 	}, nil
 }

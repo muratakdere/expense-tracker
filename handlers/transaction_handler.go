@@ -154,3 +154,43 @@ func (h *TransactionHandler) Update(c fiber.Ctx) error {
 		"data": dto.NewTransactionResponse(*transaction),
 	})
 }
+
+func (h *TransactionHandler) Delete(c fiber.Ctx) error {
+	userID, ok := middleware.AuthenticatedUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "unauthorized",
+		})
+	}
+
+	transactionID, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || transactionID == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid transaction id",
+		})
+	}
+
+	err = h.transactionService.Delete(c.Context(), services.DeleteTransactionInput{
+		UserID:        userID,
+		TransactionID: transactionID,
+	})
+	if errors.Is(err, services.ErrInvalidTransactionInput) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	if errors.Is(err, services.ErrTransactionNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "transaction not found",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "internal server error",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message": "transaction deleted successfully",
+	})
+}

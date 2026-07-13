@@ -207,6 +207,57 @@ func TestNormalizeAndValidateUpdateTransactionInput(t *testing.T) {
 	}
 }
 
+func TestNormalizeAndValidateDeleteTransactionInput(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   DeleteTransactionInput
+		want    normalizedDeleteTransactionInput
+		wantErr error
+	}{
+		{
+			name: "valid input",
+			input: DeleteTransactionInput{
+				UserID:        12,
+				TransactionID: 56,
+			},
+			want: normalizedDeleteTransactionInput{
+				UserID:        12,
+				TransactionID: 56,
+			},
+		},
+		{
+			name: "missing user id",
+			input: DeleteTransactionInput{
+				TransactionID: 56,
+			},
+			wantErr: ErrInvalidTransactionInput,
+		},
+		{
+			name: "missing transaction id",
+			input: DeleteTransactionInput{
+				UserID: 12,
+			},
+			wantErr: ErrInvalidTransactionInput,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeAndValidateDeleteTransactionInput(tt.input)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got.UserID != tt.want.UserID ||
+				got.TransactionID != tt.want.TransactionID {
+				t.Fatalf("input = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTransactionServiceListRejectsMissingUserID(t *testing.T) {
 	service := NewTransactionService(nil, nil)
 

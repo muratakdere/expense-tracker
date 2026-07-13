@@ -13,6 +13,7 @@ var ErrTransactionNotFound = errors.New("transaction not found")
 
 type TransactionRepository interface {
 	Create(ctx context.Context, transaction *models.Transaction) error
+	Delete(ctx context.Context, transaction *models.Transaction) error
 	FindAllByUserID(ctx context.Context, userID uint64) ([]models.Transaction, error)
 	FindByIDAndUserID(ctx context.Context, id, userID uint64) (*models.Transaction, error)
 	Update(ctx context.Context, transaction *models.Transaction) error
@@ -28,6 +29,10 @@ func NewTransactionRepository(db *gorm.DB) *GormTransactionRepository {
 
 func (r *GormTransactionRepository) Create(ctx context.Context, transaction *models.Transaction) error {
 	return r.db.WithContext(ctx).Create(transaction).Error
+}
+
+func (r *GormTransactionRepository) Delete(ctx context.Context, transaction *models.Transaction) error {
+	return r.db.WithContext(ctx).Delete(transaction).Error
 }
 
 func (r *GormTransactionRepository) FindAllByUserID(ctx context.Context, userID uint64) ([]models.Transaction, error) {
