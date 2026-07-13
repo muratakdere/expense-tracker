@@ -76,7 +76,28 @@ func (h *TransactionHandler) List(c fiber.Ctx) error {
 		})
 	}
 
-	transactions, err := h.transactionService.List(c.Context(), userID)
+	request := dto.ListTransactionsRequest{
+		Type:       c.Query("type"),
+		CategoryID: c.Query("category_id"),
+		StartDate:  c.Query("start_date"),
+		EndDate:    c.Query("end_date"),
+		MinAmount:  c.Query("min_amount"),
+		MaxAmount:  c.Query("max_amount"),
+		Page:       c.Query("page"),
+		PageSize:   c.Query("page_size"),
+	}
+
+	result, err := h.transactionService.List(c.Context(), services.ListTransactionsInput{
+		UserID:     userID,
+		Type:       request.Type,
+		CategoryID: request.CategoryID,
+		StartDate:  request.StartDate,
+		EndDate:    request.EndDate,
+		MinAmount:  request.MinAmount,
+		MaxAmount:  request.MaxAmount,
+		Page:       request.Page,
+		PageSize:   request.PageSize,
+	})
 	if errors.Is(err, services.ErrInvalidTransactionInput) {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": err.Error(),
@@ -89,7 +110,13 @@ func (h *TransactionHandler) List(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewTransactionResponses(transactions),
+		"data": dto.NewTransactionResponses(result.Transactions),
+		"meta": dto.PaginationMeta{
+			Page:       result.Page,
+			PageSize:   result.PageSize,
+			Total:      result.Total,
+			TotalPages: result.TotalPages,
+		},
 	})
 }
 

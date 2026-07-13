@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,12 @@ var (
 	ErrTransactionCategoryNotFound     = errors.New("transaction category not found")
 	ErrTransactionCategoryTypeMismatch = errors.New("transaction category type mismatch")
 	ErrTransactionNotFound             = errors.New("transaction not found")
+)
+
+const (
+	defaultTransactionListPage     = 1
+	defaultTransactionListPageSize = 10
+	maxTransactionListPageSize     = 100
 )
 
 type CreateTransactionInput struct {
@@ -44,6 +51,18 @@ type DeleteTransactionInput struct {
 	TransactionID uint64
 }
 
+type ListTransactionsInput struct {
+	UserID     uint64
+	Type       string
+	CategoryID string
+	StartDate  string
+	EndDate    string
+	MinAmount  string
+	MaxAmount  string
+	Page       string
+	PageSize   string
+}
+
 type normalizedCreateTransactionInput struct {
 	UserID      uint64
 	CategoryID  uint64
@@ -66,6 +85,27 @@ type normalizedUpdateTransactionInput struct {
 type normalizedDeleteTransactionInput struct {
 	UserID        uint64
 	TransactionID uint64
+}
+
+type normalizedListTransactionsInput struct {
+	UserID     uint64
+	Type       *models.TransactionType
+	CategoryID uint64
+	StartDate  *time.Time
+	EndDate    *time.Time
+	MinAmount  *decimal.Decimal
+	MaxAmount  *decimal.Decimal
+	Page       int
+	PageSize   int
+	Offset     int
+}
+
+type TransactionListResult struct {
+	Transactions []models.Transaction
+	Page         int
+	PageSize     int
+	Total        int64
+	TotalPages   int
 }
 
 type TransactionService struct {
@@ -113,17 +153,34 @@ func (s *TransactionService) Create(ctx context.Context, input CreateTransaction
 	return transaction, nil
 }
 
-func (s *TransactionService) List(ctx context.Context, userID uint64) ([]models.Transaction, error) {
-	if userID == 0 {
-		return nil, fmt.Errorf("%w: user id is required", ErrInvalidTransactionInput)
-	}
-
-	transactions, err := s.transactions.FindAllByUserID(ctx, userID)
+func (s *TransactionService) List(ctx context.Context, input ListTransactionsInput) (TransactionListResult, error) {
+	normalizedInput, err := normalizeAndValidateListTransactionsInput(input)
 	if err != nil {
-		return nil, fmt.Errorf("find transactions by user id: %w", err)
+		return TransactionListResult{}, err
 	}
 
-	return transactions, nil
+	transactions, total, err := s.transactions.List(ctx, repositories.TransactionListFilter{
+		UserID:     normalizedInput.UserID,
+		Type:       normalizedInput.Type,
+		CategoryID: normalizedInput.CategoryID,
+		StartDate:  normalizedInput.StartDate,
+		EndDate:    normalizedInput.EndDate,
+		MinAmount:  normalizedInput.MinAmount,
+		MaxAmount:  normalizedInput.MaxAmount,
+		Limit:      normalizedInput.PageSize,
+		Offset:     normalizedInput.Offset,
+	})
+	if err != nil {
+		return TransactionListResult{}, fmt.Errorf("list transactions: %w", err)
+	}
+
+	return TransactionListResult{
+		Transactions: transactions,
+		Page:         normalizedInput.Page,
+		PageSize:     normalizedInput.PageSize,
+		Total:        total,
+		TotalPages:   calculateTotalPages(total, normalizedInput.PageSize),
+	}, nil
 }
 
 func (s *TransactionService) Update(ctx context.Context, input UpdateTransactionInput) (*models.Transaction, error) {
@@ -291,4 +348,172 @@ func normalizeAndValidateDeleteTransactionInput(input DeleteTransactionInput) (n
 		UserID:        input.UserID,
 		TransactionID: input.TransactionID,
 	}, nil
+}
+
+func normalizeAndValidateListTransactionsInput(input ListTransactionsInput) (normalizedListTransactionsInput, error) {
+	input.Type = strings.ToLower(strings.TrimSpace(input.Type))
+	input.CategoryID = strings.TrimSpace(input.CategoryID)
+	input.StartDate = strings.TrimSpace(input.StartDate)
+	input.EndDate = strings.TrimSpace(input.EndDate)
+	input.MinAmount = strings.TrimSpace(input.MinAmount)
+	input.MaxAmount = strings.TrimSpace(input.MaxAmount)
+	input.Page = strings.TrimSpace(input.Page)
+	input.PageSize = strings.TrimSpace(input.PageSize)
+
+	if input.UserID == 0 {
+		return normalizedListTransactionsInput{}, fmt.Errorf("%w: user id is required", ErrInvalidTransactionInput)
+	}
+
+	transactionType, err := parseOptionalTransactionType(input.Type)
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	categoryID, err := parseOptionalUint64(input.CategoryID, "category id")
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	startDate, err := parseOptionalDate(input.StartDate, "start date")
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	endDate, err := parseOptionalDate(input.EndDate, "end date")
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	if startDate != nil && endDate != nil && endDate.Before(*startDate) {
+		return normalizedListTransactionsInput{}, fmt.Errorf("%w: end date must be after or equal to start date", ErrInvalidTransactionInput)
+	}
+
+	minAmount, err := parseOptionalAmount(input.MinAmount, "min amount")
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	maxAmount, err := parseOptionalAmount(input.MaxAmount, "max amount")
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	if minAmount != nil && maxAmount != nil && minAmount.GreaterThan(*maxAmount) {
+		return normalizedListTransactionsInput{}, fmt.Errorf("%w: min amount must be less than or equal to max amount", ErrInvalidTransactionInput)
+	}
+
+	page, err := parsePage(input.Page)
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	pageSize, err := parsePageSize(input.PageSize)
+	if err != nil {
+		return normalizedListTransactionsInput{}, err
+	}
+
+	return normalizedListTransactionsInput{
+		UserID:     input.UserID,
+		Type:       transactionType,
+		CategoryID: categoryID,
+		StartDate:  startDate,
+		EndDate:    endDate,
+		MinAmount:  minAmount,
+		MaxAmount:  maxAmount,
+		Page:       page,
+		PageSize:   pageSize,
+		Offset:     (page - 1) * pageSize,
+	}, nil
+}
+
+func parseOptionalTransactionType(value string) (*models.TransactionType, error) {
+	if value == "" {
+		return nil, nil
+	}
+
+	transactionType := models.TransactionType(value)
+	if !transactionType.IsValid() {
+		return nil, fmt.Errorf("%w: type must be income or expense", ErrInvalidTransactionInput)
+	}
+
+	return &transactionType, nil
+}
+
+func parseOptionalUint64(value string, fieldName string) (uint64, error) {
+	if value == "" {
+		return 0, nil
+	}
+
+	parsed, err := strconv.ParseUint(value, 10, 64)
+	if err != nil || parsed == 0 {
+		return 0, fmt.Errorf("%w: %s is invalid", ErrInvalidTransactionInput, fieldName)
+	}
+
+	return parsed, nil
+}
+
+func parseOptionalDate(value string, fieldName string) (*time.Time, error) {
+	if value == "" {
+		return nil, nil
+	}
+
+	parsed, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s must use YYYY-MM-DD format", ErrInvalidTransactionInput, fieldName)
+	}
+
+	return &parsed, nil
+}
+
+func parseOptionalAmount(value string, fieldName string) (*decimal.Decimal, error) {
+	if value == "" {
+		return nil, nil
+	}
+
+	parsed, err := decimal.NewFromString(value)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s is invalid", ErrInvalidTransactionInput, fieldName)
+	}
+	if parsed.IsNegative() {
+		return nil, fmt.Errorf("%w: %s must be greater than or equal to zero", ErrInvalidTransactionInput, fieldName)
+	}
+
+	return &parsed, nil
+}
+
+func parsePage(value string) (int, error) {
+	if value == "" {
+		return defaultTransactionListPage, nil
+	}
+
+	page, err := strconv.Atoi(value)
+	if err != nil || page < 1 {
+		return 0, fmt.Errorf("%w: page must be greater than or equal to 1", ErrInvalidTransactionInput)
+	}
+
+	return page, nil
+}
+
+func parsePageSize(value string) (int, error) {
+	if value == "" {
+		return defaultTransactionListPageSize, nil
+	}
+
+	pageSize, err := strconv.Atoi(value)
+	if err != nil || pageSize < 1 {
+		return 0, fmt.Errorf("%w: page size must be greater than or equal to 1", ErrInvalidTransactionInput)
+	}
+	if pageSize > maxTransactionListPageSize {
+		return maxTransactionListPageSize, nil
+	}
+
+	return pageSize, nil
+}
+
+func calculateTotalPages(total int64, pageSize int) int {
+	if total == 0 {
+		return 0
+	}
+
+	return int((total + int64(pageSize) - 1) / int64(pageSize))
 }

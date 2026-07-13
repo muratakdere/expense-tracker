@@ -22,6 +22,17 @@ type UpdateTransactionRequest struct {
 	Type        string `json:"type"`
 }
 
+type ListTransactionsRequest struct {
+	Type       string `query:"type"`
+	CategoryID string `query:"category_id"`
+	StartDate  string `query:"start_date"`
+	EndDate    string `query:"end_date"`
+	MinAmount  string `query:"min_amount"`
+	MaxAmount  string `query:"max_amount"`
+	Page       string `query:"page"`
+	PageSize   string `query:"page_size"`
+}
+
 type TransactionResponse struct {
 	ID          uint64                 `json:"id"`
 	CategoryID  uint64                 `json:"category_id"`
@@ -30,6 +41,13 @@ type TransactionResponse struct {
 	Date        string                 `json:"date"`
 	Type        models.TransactionType `json:"type"`
 	CreatedAt   time.Time              `json:"created_at"`
+}
+
+type PaginationMeta struct {
+	Page       int   `json:"page"`
+	PageSize   int   `json:"page_size"`
+	Total      int64 `json:"total"`
+	TotalPages int   `json:"total_pages"`
 }
 
 func NewTransactionResponse(transaction models.Transaction) TransactionResponse {
