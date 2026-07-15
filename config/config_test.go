@@ -266,3 +266,98 @@ func TestLoadJWTConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadRedisConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    RedisConfig
+		wantErr bool
+	}{
+		{
+			name: "uses redis defaults",
+			want: RedisConfig{
+				Host:              "localhost",
+				Port:              6379,
+				DB:                0,
+				DashboardCacheTTL: 5 * time.Minute,
+			},
+		},
+		{
+			name: "loads custom redis variables",
+			env: map[string]string{
+				"REDIS_HOST":          "redis.internal",
+				"REDIS_PORT":          "6380",
+				"REDIS_PASSWORD":      "secret",
+				"REDIS_DB":            "2",
+				"DASHBOARD_CACHE_TTL": "10m",
+			},
+			want: RedisConfig{
+				Host:              "redis.internal",
+				Port:              6380,
+				Password:          "secret",
+				DB:                2,
+				DashboardCacheTTL: 10 * time.Minute,
+			},
+		},
+		{
+			name: "rejects invalid redis port",
+			env: map[string]string{
+				"REDIS_PORT": "abc",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects negative redis db",
+			env: map[string]string{
+				"REDIS_DB": "-1",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects invalid dashboard cache ttl",
+			env: map[string]string{
+				"DASHBOARD_CACHE_TTL": "forever",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects non-positive dashboard cache ttl",
+			env: map[string]string{
+				"DASHBOARD_CACHE_TTL": "0s",
+			},
+			wantErr: true,
+		},
+	}
+
+	keys := []string{
+		"REDIS_HOST",
+		"REDIS_PORT",
+		"REDIS_PASSWORD",
+		"REDIS_DB",
+		"DASHBOARD_CACHE_TTL",
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, key := range keys {
+				t.Setenv(key, tt.env[key])
+			}
+
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Load() expected an error, got nil")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+			if cfg.Redis != tt.want {
+				t.Errorf("Redis = %#v, want %#v", cfg.Redis, tt.want)
+			}
+		})
+	}
+}

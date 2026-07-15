@@ -109,14 +109,21 @@ type TransactionListResult struct {
 }
 
 type TransactionService struct {
-	transactions repositories.TransactionRepository
-	categories   repositories.CategoryRepository
+	transactions   repositories.TransactionRepository
+	categories     repositories.CategoryRepository
+	dashboardCache DashboardCache
 }
 
-func NewTransactionService(transactions repositories.TransactionRepository, categories repositories.CategoryRepository) *TransactionService {
+func NewTransactionService(transactions repositories.TransactionRepository, categories repositories.CategoryRepository, dashboardCache ...DashboardCache) *TransactionService {
+	var cache DashboardCache
+	if len(dashboardCache) > 0 {
+		cache = dashboardCache[0]
+	}
+
 	return &TransactionService{
-		transactions: transactions,
-		categories:   categories,
+		transactions:   transactions,
+		categories:     categories,
+		dashboardCache: cache,
 	}
 }
 
@@ -149,6 +156,8 @@ func (s *TransactionService) Create(ctx context.Context, input CreateTransaction
 	if err := s.transactions.Create(ctx, transaction); err != nil {
 		return nil, fmt.Errorf("create transaction: %w", err)
 	}
+
+	s.invalidateDashboardCache(ctx, normalizedInput.UserID)
 
 	return transaction, nil
 }
@@ -218,6 +227,8 @@ func (s *TransactionService) Update(ctx context.Context, input UpdateTransaction
 		return nil, fmt.Errorf("update transaction: %w", err)
 	}
 
+	s.invalidateDashboardCache(ctx, normalizedInput.UserID)
+
 	return transaction, nil
 }
 
@@ -239,7 +250,17 @@ func (s *TransactionService) Delete(ctx context.Context, input DeleteTransaction
 		return fmt.Errorf("delete transaction: %w", err)
 	}
 
+	s.invalidateDashboardCache(ctx, normalizedInput.UserID)
+
 	return nil
+}
+
+func (s *TransactionService) invalidateDashboardCache(ctx context.Context, userID uint64) {
+	if s.dashboardCache == nil {
+		return
+	}
+
+	_ = s.dashboardCache.Delete(ctx, userID)
 }
 
 func normalizeAndValidateCreateTransactionInput(input CreateTransactionInput) (normalizedCreateTransactionInput, error) {

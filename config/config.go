@@ -22,6 +22,10 @@ const (
 	defaultDBIdleTime  = 5 * time.Minute
 	defaultJWTSecret   = "development-secret-change-me"
 	defaultJWTTTL      = 15 * time.Minute
+	defaultRedisHost   = "localhost"
+	defaultRedisPort   = 6379
+	defaultRedisDB     = 0
+	defaultCacheTTL    = 5 * time.Minute
 )
 
 // Config contains the application settings loaded from environment variables.
@@ -30,6 +34,7 @@ type Config struct {
 	HTTP     HTTPConfig
 	Database DatabaseConfig
 	JWT      JWTConfig
+	Redis    RedisConfig
 }
 
 type AppConfig struct {
@@ -60,6 +65,14 @@ type DatabasePoolConfig struct {
 type JWTConfig struct {
 	Secret         string
 	AccessTokenTTL time.Duration
+}
+
+type RedisConfig struct {
+	Host              string
+	Port              int
+	Password          string
+	DB                int
+	DashboardCacheTTL time.Duration
 }
 
 // Load reads and validates the application configuration.
@@ -100,6 +113,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	redisConfig, err := loadRedisConfig()
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		App: AppConfig{
 			Environment: environment,
@@ -116,7 +134,8 @@ func Load() (Config, error) {
 			SSLMode:  sslMode,
 			Pool:     databasePool,
 		},
-		JWT: jwtConfig,
+		JWT:   jwtConfig,
+		Redis: redisConfig,
 	}, nil
 }
 
@@ -222,6 +241,40 @@ func loadJWTConfig() (JWTConfig, error) {
 	}
 
 	return config, nil
+}
+
+func loadRedisConfig() (RedisConfig, error) {
+	redisPort, err := getIntEnv("REDIS_PORT", defaultRedisPort)
+	if err != nil {
+		return RedisConfig{}, err
+	}
+	if redisPort < 1 || redisPort > 65535 {
+		return RedisConfig{}, fmt.Errorf("REDIS_PORT must be between 1 and 65535")
+	}
+
+	redisDB, err := getIntEnv("REDIS_DB", defaultRedisDB)
+	if err != nil {
+		return RedisConfig{}, err
+	}
+	if redisDB < 0 {
+		return RedisConfig{}, fmt.Errorf("REDIS_DB cannot be negative")
+	}
+
+	dashboardCacheTTL, err := getDurationEnv("DASHBOARD_CACHE_TTL", defaultCacheTTL)
+	if err != nil {
+		return RedisConfig{}, err
+	}
+	if dashboardCacheTTL <= 0 {
+		return RedisConfig{}, fmt.Errorf("DASHBOARD_CACHE_TTL must be greater than zero")
+	}
+
+	return RedisConfig{
+		Host:              getEnv("REDIS_HOST", defaultRedisHost),
+		Port:              redisPort,
+		Password:          getEnv("REDIS_PASSWORD", ""),
+		DB:                redisDB,
+		DashboardCacheTTL: dashboardCacheTTL,
+	}, nil
 }
 
 func validateJWTConfig(config JWTConfig) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/muratakdere/expense-tracker/models"
 	"github.com/muratakdere/expense-tracker/repositories"
@@ -40,17 +41,36 @@ type DashboardMonthlySummaryResult struct {
 	Net     decimal.Decimal
 }
 
-type DashboardService struct {
-	dashboardRepository repositories.DashboardRepository
+type DashboardCache interface {
+	Get(ctx context.Context, userID uint64) (DashboardResult, bool, error)
+	Set(ctx context.Context, userID uint64, dashboard DashboardResult, ttl time.Duration) error
+	Delete(ctx context.Context, userID uint64) error
 }
 
-func NewDashboardService(dashboardRepository repositories.DashboardRepository) *DashboardService {
-	return &DashboardService{dashboardRepository: dashboardRepository}
+type DashboardService struct {
+	dashboardRepository repositories.DashboardRepository
+	dashboardCache      DashboardCache
+	dashboardCacheTTL   time.Duration
+}
+
+func NewDashboardService(dashboardRepository repositories.DashboardRepository, dashboardCache DashboardCache, dashboardCacheTTL time.Duration) *DashboardService {
+	return &DashboardService{
+		dashboardRepository: dashboardRepository,
+		dashboardCache:      dashboardCache,
+		dashboardCacheTTL:   dashboardCacheTTL,
+	}
 }
 
 func (s *DashboardService) Get(ctx context.Context, userID uint64) (DashboardResult, error) {
 	if userID == 0 {
 		return DashboardResult{}, fmt.Errorf("%w: user id is required", ErrInvalidDashboardInput)
+	}
+
+	if s.dashboardCache != nil {
+		dashboard, found, err := s.dashboardCache.Get(ctx, userID)
+		if err == nil && found {
+			return dashboard, nil
+		}
 	}
 
 	totals, err := s.dashboardRepository.GetTotals(ctx, userID)
@@ -73,14 +93,20 @@ func (s *DashboardService) Get(ctx context.Context, userID uint64) (DashboardRes
 		return DashboardResult{}, fmt.Errorf("get monthly summary: %w", err)
 	}
 
-	return DashboardResult{
+	dashboard := DashboardResult{
 		TotalIncome:        totals.TotalIncome,
 		TotalExpense:       totals.TotalExpense,
 		NetBalance:         totals.TotalIncome.Sub(totals.TotalExpense),
 		RecentTransactions: recentTransactions,
 		ExpenseByCategory:  newDashboardCategoryExpenseResults(expenseByCategory),
 		MonthlySummary:     newDashboardMonthlySummaryResults(monthlySummary),
-	}, nil
+	}
+
+	if s.dashboardCache != nil {
+		_ = s.dashboardCache.Set(ctx, userID, dashboard, s.dashboardCacheTTL)
+	}
+
+	return dashboard, nil
 }
 
 func newDashboardCategoryExpenseResults(items []repositories.DashboardCategoryExpense) []DashboardCategoryExpenseResult {

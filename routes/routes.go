@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/handlers"
 	"github.com/muratakdere/expense-tracker/middleware"
@@ -12,7 +14,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
+func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig, dashboardCache services.DashboardCache, dashboardCacheTTL time.Duration) {
 	userRepository := repositories.NewUserRepository(db)
 	categoryRepository := repositories.NewCategoryRepository(db)
 	transactionRepository := repositories.NewTransactionRepository(db)
@@ -20,8 +22,8 @@ func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig) {
 	jwtManager := utils.NewJWTManager(cfg)
 	authService := services.NewAuthService(userRepository, jwtManager)
 	categoryService := services.NewCategoryService(categoryRepository)
-	transactionService := services.NewTransactionService(transactionRepository, categoryRepository)
-	dashboardService := services.NewDashboardService(dashboardRepository)
+	transactionService := services.NewTransactionService(transactionRepository, categoryRepository, dashboardCache)
+	dashboardService := services.NewDashboardService(dashboardRepository, dashboardCache, dashboardCacheTTL)
 	authHandler := handlers.NewAuthHandler(authService)
 	categoryHandler := handlers.NewCategoryHandler(categoryService)
 	transactionHandler := handlers.NewTransactionHandler(transactionService)

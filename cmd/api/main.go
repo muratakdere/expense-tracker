@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/muratakdere/expense-tracker/cache"
 	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/database"
 	"github.com/muratakdere/expense-tracker/routes"
@@ -42,6 +43,21 @@ func run() error {
 
 	log.Printf("database connection established")
 
+	redisContext, cancelRedisConnection := context.WithTimeout(context.Background(), 5*time.Second)
+	redisClient := cache.NewRedisClient(cfg.Redis)
+	if err := redisClient.Ping(redisContext); err != nil {
+		cancelRedisConnection()
+		return fmt.Errorf("connect to redis: %w", err)
+	}
+	cancelRedisConnection()
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			log.Printf("close redis connection: %v", err)
+		}
+	}()
+
+	log.Printf("redis connection established")
+
 	if cfg.App.Environment == "development" {
 		if err := database.AutoMigrate(databaseConnection.GORM); err != nil {
 			return fmt.Errorf("auto migrate database: %w", err)
@@ -57,7 +73,8 @@ func run() error {
 			"status": "ok",
 		})
 	})
-	routes.Register(app, databaseConnection.GORM, cfg.JWT)
+	dashboardCache := cache.NewDashboardCache(redisClient)
+	routes.Register(app, databaseConnection.GORM, cfg.JWT, dashboardCache, cfg.Redis.DashboardCacheTTL)
 
 	address := fmt.Sprintf(":%d", cfg.HTTP.Port)
 	log.Printf("starting API in %s mode on %s", cfg.App.Environment, address)
