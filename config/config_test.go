@@ -281,6 +281,7 @@ func TestLoadRedisConfig(t *testing.T) {
 				Port:              6379,
 				DB:                0,
 				DashboardCacheTTL: 5 * time.Minute,
+				ProfileCacheTTL:   10 * time.Minute,
 			},
 		},
 		{
@@ -291,6 +292,7 @@ func TestLoadRedisConfig(t *testing.T) {
 				"REDIS_PASSWORD":      "secret",
 				"REDIS_DB":            "2",
 				"DASHBOARD_CACHE_TTL": "10m",
+				"PROFILE_CACHE_TTL":   "15m",
 			},
 			want: RedisConfig{
 				Host:              "redis.internal",
@@ -298,6 +300,7 @@ func TestLoadRedisConfig(t *testing.T) {
 				Password:          "secret",
 				DB:                2,
 				DashboardCacheTTL: 10 * time.Minute,
+				ProfileCacheTTL:   15 * time.Minute,
 			},
 		},
 		{
@@ -328,6 +331,20 @@ func TestLoadRedisConfig(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "rejects invalid profile cache ttl",
+			env: map[string]string{
+				"PROFILE_CACHE_TTL": "forever",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects non-positive profile cache ttl",
+			env: map[string]string{
+				"PROFILE_CACHE_TTL": "0s",
+			},
+			wantErr: true,
+		},
 	}
 
 	keys := []string{
@@ -336,6 +353,7 @@ func TestLoadRedisConfig(t *testing.T) {
 		"REDIS_PASSWORD",
 		"REDIS_DB",
 		"DASHBOARD_CACHE_TTL",
+		"PROFILE_CACHE_TTL",
 	}
 
 	for _, tt := range tests {

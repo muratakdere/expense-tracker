@@ -14,13 +14,21 @@ import (
 	"gorm.io/gorm"
 )
 
-func Register(app *fiber.App, db *gorm.DB, cfg config.JWTConfig, dashboardCache services.DashboardCache, dashboardCacheTTL time.Duration) {
+func Register(
+	app *fiber.App,
+	db *gorm.DB,
+	cfg config.JWTConfig,
+	dashboardCache services.DashboardCache,
+	dashboardCacheTTL time.Duration,
+	profileCache services.ProfileCache,
+	profileCacheTTL time.Duration,
+) {
 	userRepository := repositories.NewUserRepository(db)
 	categoryRepository := repositories.NewCategoryRepository(db)
 	transactionRepository := repositories.NewTransactionRepository(db)
 	dashboardRepository := repositories.NewDashboardRepository(db)
 	jwtManager := utils.NewJWTManager(cfg)
-	authService := services.NewAuthService(userRepository, jwtManager)
+	authService := services.NewAuthService(userRepository, jwtManager, profileCache, profileCacheTTL)
 	categoryService := services.NewCategoryService(categoryRepository)
 	transactionService := services.NewTransactionService(transactionRepository, categoryRepository, dashboardCache)
 	dashboardService := services.NewDashboardService(dashboardRepository, dashboardCache, dashboardCacheTTL)

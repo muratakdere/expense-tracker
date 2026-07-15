@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/muratakdere/expense-tracker/models"
 	"github.com/muratakdere/expense-tracker/repositories"
@@ -39,15 +40,25 @@ type LoginResult struct {
 	AccessToken string
 }
 
-type AuthService struct {
-	users      repositories.UserRepository
-	jwtManager *utils.JWTManager
+type ProfileCache interface {
+	Get(ctx context.Context, userID uint64) (*models.User, bool, error)
+	Set(ctx context.Context, userID uint64, user models.User, ttl time.Duration) error
+	Delete(ctx context.Context, userID uint64) error
 }
 
-func NewAuthService(users repositories.UserRepository, jwtManager *utils.JWTManager) *AuthService {
+type AuthService struct {
+	users           repositories.UserRepository
+	jwtManager      *utils.JWTManager
+	profileCache    ProfileCache
+	profileCacheTTL time.Duration
+}
+
+func NewAuthService(users repositories.UserRepository, jwtManager *utils.JWTManager, profileCache ProfileCache, profileCacheTTL time.Duration) *AuthService {
 	return &AuthService{
-		users:      users,
-		jwtManager: jwtManager,
+		users:           users,
+		jwtManager:      jwtManager,
+		profileCache:    profileCache,
+		profileCacheTTL: profileCacheTTL,
 	}
 }
 
@@ -115,12 +126,23 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 }
 
 func (s *AuthService) GetProfile(ctx context.Context, userID uint64) (*models.User, error) {
+	if s.profileCache != nil {
+		user, found, err := s.profileCache.Get(ctx, userID)
+		if err == nil && found {
+			return user, nil
+		}
+	}
+
 	user, err := s.users.FindByID(ctx, userID)
 	if errors.Is(err, repositories.ErrUserNotFound) {
 		return nil, ErrUserNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("find user by id: %w", err)
+	}
+
+	if s.profileCache != nil {
+		_ = s.profileCache.Set(ctx, userID, *user, s.profileCacheTTL)
 	}
 
 	return user, nil

@@ -74,7 +74,8 @@ func run() error {
 		})
 	})
 	dashboardCache := cache.NewDashboardCache(redisClient)
-	routes.Register(app, databaseConnection.GORM, cfg.JWT, dashboardCache, cfg.Redis.DashboardCacheTTL)
+	profileCache := cache.NewProfileCache(redisClient)
+	routes.Register(app, databaseConnection.GORM, cfg.JWT, dashboardCache, cfg.Redis.DashboardCacheTTL, profileCache, cfg.Redis.ProfileCacheTTL)
 
 	address := fmt.Sprintf(":%d", cfg.HTTP.Port)
 	log.Printf("starting API in %s mode on %s", cfg.App.Environment, address)

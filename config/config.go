@@ -8,24 +8,25 @@ import (
 )
 
 const (
-	defaultEnvironment = "development"
-	defaultHTTPPort    = 8080
-	defaultDBHost      = "localhost"
-	defaultDBPort      = 5432
-	defaultDBUser      = "expense_tracker"
-	defaultDBPassword  = "expense_tracker_dev"
-	defaultDBName      = "expense_tracker"
-	defaultDBSSLMode   = "disable"
-	defaultDBMaxOpen   = 25
-	defaultDBMaxIdle   = 5
-	defaultDBLifetime  = 30 * time.Minute
-	defaultDBIdleTime  = 5 * time.Minute
-	defaultJWTSecret   = "development-secret-change-me"
-	defaultJWTTTL      = 15 * time.Minute
-	defaultRedisHost   = "localhost"
-	defaultRedisPort   = 6379
-	defaultRedisDB     = 0
-	defaultCacheTTL    = 5 * time.Minute
+	defaultEnvironment       = "development"
+	defaultHTTPPort          = 8080
+	defaultDBHost            = "localhost"
+	defaultDBPort            = 5432
+	defaultDBUser            = "expense_tracker"
+	defaultDBPassword        = "expense_tracker_dev"
+	defaultDBName            = "expense_tracker"
+	defaultDBSSLMode         = "disable"
+	defaultDBMaxOpen         = 25
+	defaultDBMaxIdle         = 5
+	defaultDBLifetime        = 30 * time.Minute
+	defaultDBIdleTime        = 5 * time.Minute
+	defaultJWTSecret         = "development-secret-change-me"
+	defaultJWTTTL            = 15 * time.Minute
+	defaultRedisHost         = "localhost"
+	defaultRedisPort         = 6379
+	defaultRedisDB           = 0
+	defaultDashboardCacheTTL = 5 * time.Minute
+	defaultProfileCacheTTL   = 10 * time.Minute
 )
 
 // Config contains the application settings loaded from environment variables.
@@ -73,6 +74,7 @@ type RedisConfig struct {
 	Password          string
 	DB                int
 	DashboardCacheTTL time.Duration
+	ProfileCacheTTL   time.Duration
 }
 
 // Load reads and validates the application configuration.
@@ -260,12 +262,20 @@ func loadRedisConfig() (RedisConfig, error) {
 		return RedisConfig{}, fmt.Errorf("REDIS_DB cannot be negative")
 	}
 
-	dashboardCacheTTL, err := getDurationEnv("DASHBOARD_CACHE_TTL", defaultCacheTTL)
+	dashboardCacheTTL, err := getDurationEnv("DASHBOARD_CACHE_TTL", defaultDashboardCacheTTL)
 	if err != nil {
 		return RedisConfig{}, err
 	}
 	if dashboardCacheTTL <= 0 {
 		return RedisConfig{}, fmt.Errorf("DASHBOARD_CACHE_TTL must be greater than zero")
+	}
+
+	profileCacheTTL, err := getDurationEnv("PROFILE_CACHE_TTL", defaultProfileCacheTTL)
+	if err != nil {
+		return RedisConfig{}, err
+	}
+	if profileCacheTTL <= 0 {
+		return RedisConfig{}, fmt.Errorf("PROFILE_CACHE_TTL must be greater than zero")
 	}
 
 	return RedisConfig{
@@ -274,6 +284,7 @@ func loadRedisConfig() (RedisConfig, error) {
 		Password:          getEnv("REDIS_PASSWORD", ""),
 		DB:                redisDB,
 		DashboardCacheTTL: dashboardCacheTTL,
+		ProfileCacheTTL:   profileCacheTTL,
 	}, nil
 }
 
