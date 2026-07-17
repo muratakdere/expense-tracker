@@ -408,3 +408,44 @@ func TestLoadRedisConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadCORSConfig(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		want CORSConfig
+	}{
+		{
+			name: "uses cors defaults",
+			want: CORSConfig{
+				AllowedOrigins: []string{"http://localhost:3000", "http://localhost:5173"},
+			},
+		},
+		{
+			name: "loads custom cors origins",
+			env:  "https://app.example.com, http://localhost:3000 ,",
+			want: CORSConfig{
+				AllowedOrigins: []string{"https://app.example.com", "http://localhost:3000"},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("CORS_ALLOWED_ORIGINS", tt.env)
+
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+			if len(cfg.CORS.AllowedOrigins) != len(tt.want.AllowedOrigins) {
+				t.Fatalf("AllowedOrigins = %#v, want %#v", cfg.CORS.AllowedOrigins, tt.want.AllowedOrigins)
+			}
+			for i := range tt.want.AllowedOrigins {
+				if cfg.CORS.AllowedOrigins[i] != tt.want.AllowedOrigins[i] {
+					t.Fatalf("AllowedOrigins = %#v, want %#v", cfg.CORS.AllowedOrigins, tt.want.AllowedOrigins)
+				}
+			}
+		})
+	}
+}

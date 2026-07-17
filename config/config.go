@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -29,6 +30,7 @@ const (
 	defaultProfileCacheTTL      = 10 * time.Minute
 	defaultLoginRateLimitMax    = 5
 	defaultLoginRateLimitWindow = 5 * time.Minute
+	defaultCORSAllowedOrigins   = "http://localhost:3000,http://localhost:5173"
 )
 
 // Config contains the application settings loaded from environment variables.
@@ -38,6 +40,7 @@ type Config struct {
 	Database DatabaseConfig
 	JWT      JWTConfig
 	Redis    RedisConfig
+	CORS     CORSConfig
 }
 
 type AppConfig struct {
@@ -79,6 +82,10 @@ type RedisConfig struct {
 	ProfileCacheTTL           time.Duration
 	LoginRateLimitMaxAttempts int
 	LoginRateLimitWindow      time.Duration
+}
+
+type CORSConfig struct {
+	AllowedOrigins []string
 }
 
 // Load reads and validates the application configuration.
@@ -124,6 +131,8 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	corsConfig := loadCORSConfig()
+
 	return Config{
 		App: AppConfig{
 			Environment: environment,
@@ -142,6 +151,7 @@ func Load() (Config, error) {
 		},
 		JWT:   jwtConfig,
 		Redis: redisConfig,
+		CORS:  corsConfig,
 	}, nil
 }
 
@@ -308,6 +318,24 @@ func loadRedisConfig() (RedisConfig, error) {
 		LoginRateLimitMaxAttempts: loginRateLimitMaxAttempts,
 		LoginRateLimitWindow:      loginRateLimitWindow,
 	}, nil
+}
+
+func loadCORSConfig() CORSConfig {
+	rawOrigins := strings.Split(getEnv("CORS_ALLOWED_ORIGINS", defaultCORSAllowedOrigins), ",")
+	origins := make([]string, 0, len(rawOrigins))
+
+	for _, origin := range rawOrigins {
+		origin = strings.TrimSpace(origin)
+		if origin == "" {
+			continue
+		}
+
+		origins = append(origins, origin)
+	}
+
+	return CORSConfig{
+		AllowedOrigins: origins,
+	}
 }
 
 func validateJWTConfig(config JWTConfig) error {

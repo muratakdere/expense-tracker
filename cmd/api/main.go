@@ -12,6 +12,7 @@ import (
 	"github.com/muratakdere/expense-tracker/cache"
 	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/database"
+	"github.com/muratakdere/expense-tracker/middleware"
 	"github.com/muratakdere/expense-tracker/routes"
 
 	"github.com/gofiber/fiber/v3"
@@ -67,6 +68,7 @@ func run() error {
 	}
 
 	app := fiber.New()
+	middleware.RegisterGlobal(app, cfg.CORS)
 
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
