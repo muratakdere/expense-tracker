@@ -18,6 +18,18 @@ func NewAuthHandler(authService *services.AuthService) *AuthHandler {
 	return &AuthHandler{authService: authService}
 }
 
+// Register godoc
+// @Summary Register a new user
+// @Description Creates a new user account with name, email, password, and age.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.RegisterRequest true "Register request"
+// @Success 201 {object} dto.UserDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/auth/register [post]
 func (h *AuthHandler) Register(c fiber.Ctx) error {
 	var request dto.RegisterRequest
 	if err := c.Bind().Body(&request); err != nil {
@@ -53,6 +65,19 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 	})
 }
 
+// Login godoc
+// @Summary Login
+// @Description Authenticates a user with email and password, then returns a JWT access token.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.LoginRequest true "Login request"
+// @Success 200 {object} dto.LoginDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 429 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/auth/login [post]
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var request dto.LoginRequest
 	if err := c.Bind().Body(&request); err != nil {
@@ -91,6 +116,17 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	})
 }
 
+// Profile godoc
+// @Summary Get authenticated user profile
+// @Description Returns the profile information of the authenticated user.
+// @Tags Auth
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} dto.UserDataResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/profile [get]
 func (h *AuthHandler) Profile(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {

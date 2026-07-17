@@ -12,12 +12,25 @@ import (
 	"github.com/muratakdere/expense-tracker/cache"
 	"github.com/muratakdere/expense-tracker/config"
 	"github.com/muratakdere/expense-tracker/database"
+	_ "github.com/muratakdere/expense-tracker/docs"
+	"github.com/muratakdere/expense-tracker/handlers"
 	"github.com/muratakdere/expense-tracker/middleware"
 	"github.com/muratakdere/expense-tracker/routes"
 
+	swaggo "github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
 )
 
+// @title Expense Tracker API
+// @version 1.0
+// @description REST API for managing users, categories, transactions, and financial dashboard data.
+// @host localhost:8080
+// @BasePath /
+// @schemes http
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and the JWT token.
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -70,11 +83,12 @@ func run() error {
 	app := fiber.New()
 	middleware.RegisterGlobal(app, cfg.CORS)
 
-	app.Get("/health", func(c fiber.Ctx) error {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"status": "ok",
-		})
-	})
+	app.Get("/swagger/*", swaggo.New(swaggo.Config{
+		Title:                "Expense Tracker API Docs",
+		PersistAuthorization: true,
+	}))
+	app.Get("/health", handlers.Health)
+
 	dashboardCache := cache.NewDashboardCache(redisClient)
 	profileCache := cache.NewProfileCache(redisClient)
 	loginRateLimiter := cache.NewLoginRateLimiter(redisClient)
