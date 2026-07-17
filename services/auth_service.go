@@ -21,6 +21,7 @@ var (
 	ErrEmailAlreadyExists   = errors.New("email already exists")
 	ErrInvalidCredentials   = errors.New("invalid credentials")
 	ErrUserNotFound         = errors.New("user not found")
+	ErrTooManyLoginAttempts = errors.New("too many login attempts")
 )
 
 type RegisterUserInput struct {
@@ -46,19 +47,39 @@ type ProfileCache interface {
 	Delete(ctx context.Context, userID uint64) error
 }
 
-type AuthService struct {
-	users           repositories.UserRepository
-	jwtManager      *utils.JWTManager
-	profileCache    ProfileCache
-	profileCacheTTL time.Duration
+type LoginRateLimiter interface {
+	IsBlocked(ctx context.Context, email string, maxAttempts int) (bool, error)
+	RecordFailure(ctx context.Context, email string, window time.Duration) error
+	Reset(ctx context.Context, email string) error
 }
 
-func NewAuthService(users repositories.UserRepository, jwtManager *utils.JWTManager, profileCache ProfileCache, profileCacheTTL time.Duration) *AuthService {
+type AuthService struct {
+	users                     repositories.UserRepository
+	jwtManager                *utils.JWTManager
+	profileCache              ProfileCache
+	profileCacheTTL           time.Duration
+	loginRateLimiter          LoginRateLimiter
+	loginRateLimitMaxAttempts int
+	loginRateLimitWindow      time.Duration
+}
+
+func NewAuthService(
+	users repositories.UserRepository,
+	jwtManager *utils.JWTManager,
+	profileCache ProfileCache,
+	profileCacheTTL time.Duration,
+	loginRateLimiter LoginRateLimiter,
+	loginRateLimitMaxAttempts int,
+	loginRateLimitWindow time.Duration,
+) *AuthService {
 	return &AuthService{
-		users:           users,
-		jwtManager:      jwtManager,
-		profileCache:    profileCache,
-		profileCacheTTL: profileCacheTTL,
+		users:                     users,
+		jwtManager:                jwtManager,
+		profileCache:              profileCache,
+		profileCacheTTL:           profileCacheTTL,
+		loginRateLimiter:          loginRateLimiter,
+		loginRateLimitMaxAttempts: loginRateLimitMaxAttempts,
+		loginRateLimitWindow:      loginRateLimitWindow,
 	}
 }
 
@@ -101,8 +122,13 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 		return nil, err
 	}
 
+	if s.isLoginBlocked(ctx, normalizedInput.Email) {
+		return nil, ErrTooManyLoginAttempts
+	}
+
 	user, err := s.users.FindByEmail(ctx, normalizedInput.Email)
 	if errors.Is(err, repositories.ErrUserNotFound) {
+		s.recordFailedLogin(ctx, normalizedInput.Email)
 		return nil, ErrInvalidCredentials
 	}
 	if err != nil {
@@ -111,6 +137,7 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(normalizedInput.Password))
 	if err != nil {
+		s.recordFailedLogin(ctx, normalizedInput.Email)
 		return nil, ErrInvalidCredentials
 	}
 
@@ -119,10 +146,37 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
+	s.resetFailedLogin(ctx, normalizedInput.Email)
+
 	return &LoginResult{
 		User:        user,
 		AccessToken: accessToken,
 	}, nil
+}
+
+func (s *AuthService) isLoginBlocked(ctx context.Context, email string) bool {
+	if s.loginRateLimiter == nil {
+		return false
+	}
+
+	blocked, err := s.loginRateLimiter.IsBlocked(ctx, email, s.loginRateLimitMaxAttempts)
+	return err == nil && blocked
+}
+
+func (s *AuthService) recordFailedLogin(ctx context.Context, email string) {
+	if s.loginRateLimiter == nil {
+		return
+	}
+
+	_ = s.loginRateLimiter.RecordFailure(ctx, email, s.loginRateLimitWindow)
+}
+
+func (s *AuthService) resetFailedLogin(ctx context.Context, email string) {
+	if s.loginRateLimiter == nil {
+		return
+	}
+
+	_ = s.loginRateLimiter.Reset(ctx, email)
 }
 
 func (s *AuthService) GetProfile(ctx context.Context, userID uint64) (*models.User, error) {

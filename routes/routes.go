@@ -22,13 +22,16 @@ func Register(
 	dashboardCacheTTL time.Duration,
 	profileCache services.ProfileCache,
 	profileCacheTTL time.Duration,
+	loginRateLimiter services.LoginRateLimiter,
+	loginRateLimitMaxAttempts int,
+	loginRateLimitWindow time.Duration,
 ) {
 	userRepository := repositories.NewUserRepository(db)
 	categoryRepository := repositories.NewCategoryRepository(db)
 	transactionRepository := repositories.NewTransactionRepository(db)
 	dashboardRepository := repositories.NewDashboardRepository(db)
 	jwtManager := utils.NewJWTManager(cfg)
-	authService := services.NewAuthService(userRepository, jwtManager, profileCache, profileCacheTTL)
+	authService := services.NewAuthService(userRepository, jwtManager, profileCache, profileCacheTTL, loginRateLimiter, loginRateLimitMaxAttempts, loginRateLimitWindow)
 	categoryService := services.NewCategoryService(categoryRepository)
 	transactionService := services.NewTransactionService(transactionRepository, categoryRepository, dashboardCache)
 	dashboardService := services.NewDashboardService(dashboardRepository, dashboardCache, dashboardCacheTTL)

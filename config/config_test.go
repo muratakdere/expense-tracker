@@ -277,30 +277,36 @@ func TestLoadRedisConfig(t *testing.T) {
 		{
 			name: "uses redis defaults",
 			want: RedisConfig{
-				Host:              "localhost",
-				Port:              6379,
-				DB:                0,
-				DashboardCacheTTL: 5 * time.Minute,
-				ProfileCacheTTL:   10 * time.Minute,
+				Host:                      "localhost",
+				Port:                      6379,
+				DB:                        0,
+				DashboardCacheTTL:         5 * time.Minute,
+				ProfileCacheTTL:           10 * time.Minute,
+				LoginRateLimitMaxAttempts: 5,
+				LoginRateLimitWindow:      5 * time.Minute,
 			},
 		},
 		{
 			name: "loads custom redis variables",
 			env: map[string]string{
-				"REDIS_HOST":          "redis.internal",
-				"REDIS_PORT":          "6380",
-				"REDIS_PASSWORD":      "secret",
-				"REDIS_DB":            "2",
-				"DASHBOARD_CACHE_TTL": "10m",
-				"PROFILE_CACHE_TTL":   "15m",
+				"REDIS_HOST":                    "redis.internal",
+				"REDIS_PORT":                    "6380",
+				"REDIS_PASSWORD":                "secret",
+				"REDIS_DB":                      "2",
+				"DASHBOARD_CACHE_TTL":           "10m",
+				"PROFILE_CACHE_TTL":             "15m",
+				"LOGIN_RATE_LIMIT_MAX_ATTEMPTS": "7",
+				"LOGIN_RATE_LIMIT_WINDOW":       "2m",
 			},
 			want: RedisConfig{
-				Host:              "redis.internal",
-				Port:              6380,
-				Password:          "secret",
-				DB:                2,
-				DashboardCacheTTL: 10 * time.Minute,
-				ProfileCacheTTL:   15 * time.Minute,
+				Host:                      "redis.internal",
+				Port:                      6380,
+				Password:                  "secret",
+				DB:                        2,
+				DashboardCacheTTL:         10 * time.Minute,
+				ProfileCacheTTL:           15 * time.Minute,
+				LoginRateLimitMaxAttempts: 7,
+				LoginRateLimitWindow:      2 * time.Minute,
 			},
 		},
 		{
@@ -345,6 +351,27 @@ func TestLoadRedisConfig(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "rejects zero login rate limit max attempts",
+			env: map[string]string{
+				"LOGIN_RATE_LIMIT_MAX_ATTEMPTS": "0",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects invalid login rate limit window",
+			env: map[string]string{
+				"LOGIN_RATE_LIMIT_WINDOW": "forever",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects non-positive login rate limit window",
+			env: map[string]string{
+				"LOGIN_RATE_LIMIT_WINDOW": "0s",
+			},
+			wantErr: true,
+		},
 	}
 
 	keys := []string{
@@ -354,6 +381,8 @@ func TestLoadRedisConfig(t *testing.T) {
 		"REDIS_DB",
 		"DASHBOARD_CACHE_TTL",
 		"PROFILE_CACHE_TTL",
+		"LOGIN_RATE_LIMIT_MAX_ATTEMPTS",
+		"LOGIN_RATE_LIMIT_WINDOW",
 	}
 
 	for _, tt := range tests {

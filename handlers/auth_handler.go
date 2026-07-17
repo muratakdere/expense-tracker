@@ -75,6 +75,11 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 			"error": "invalid credentials",
 		})
 	}
+	if errors.Is(err, services.ErrTooManyLoginAttempts) {
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+			"error": "too many login attempts, please try again later",
+		})
+	}
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "internal server error",
