@@ -50,6 +50,15 @@ type PaginationMeta struct {
 	TotalPages int   `json:"total_pages"`
 }
 
+type TransactionDataResponse struct {
+	Data TransactionResponse `json:"data"`
+}
+
+type TransactionListDataResponse struct {
+	Data []TransactionResponse `json:"data"`
+	Meta PaginationMeta        `json:"meta"`
+}
+
 func NewTransactionResponse(transaction models.Transaction) TransactionResponse {
 	return TransactionResponse{
 		ID:          transaction.ID,

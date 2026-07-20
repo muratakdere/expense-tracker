@@ -8,6 +8,10 @@ type HealthResponse struct {
 	Status string `json:"status"`
 }
 
+type MessageResponse struct {
+	Message string `json:"message"`
+}
+
 type UserDataResponse struct {
 	Data UserResponse `json:"data"`
 }

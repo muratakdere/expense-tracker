@@ -19,6 +19,20 @@ func NewTransactionHandler(transactionService *services.TransactionService) *Tra
 	return &TransactionHandler{transactionService: transactionService}
 }
 
+// Create godoc
+// @Summary Create a transaction
+// @Description Creates an income or expense transaction for the authenticated user.
+// @Tags Transactions
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body dto.CreateTransactionRequest true "Create transaction request"
+// @Success 201 {object} dto.TransactionDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/transactions [post]
 func (h *TransactionHandler) Create(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -68,6 +82,25 @@ func (h *TransactionHandler) Create(c fiber.Ctx) error {
 	})
 }
 
+// List godoc
+// @Summary List transactions
+// @Description Lists transactions for the authenticated user with optional filters and pagination.
+// @Tags Transactions
+// @Produce json
+// @Security BearerAuth
+// @Param type query string false "Filter by transaction type: income or expense"
+// @Param category_id query int false "Filter by category ID"
+// @Param start_date query string false "Filter by start date, format: YYYY-MM-DD"
+// @Param end_date query string false "Filter by end date, format: YYYY-MM-DD"
+// @Param min_amount query string false "Filter by minimum amount"
+// @Param max_amount query string false "Filter by maximum amount"
+// @Param page query int false "Page number"
+// @Param page_size query int false "Page size"
+// @Success 200 {object} dto.TransactionListDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/transactions [get]
 func (h *TransactionHandler) List(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -120,6 +153,21 @@ func (h *TransactionHandler) List(c fiber.Ctx) error {
 	})
 }
 
+// Update godoc
+// @Summary Update a transaction
+// @Description Updates an existing transaction that belongs to the authenticated user.
+// @Tags Transactions
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Transaction ID"
+// @Param request body dto.UpdateTransactionRequest true "Update transaction request"
+// @Success 200 {object} dto.TransactionDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/transactions/{id} [put]
 func (h *TransactionHandler) Update(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -182,6 +230,19 @@ func (h *TransactionHandler) Update(c fiber.Ctx) error {
 	})
 }
 
+// Delete godoc
+// @Summary Delete a transaction
+// @Description Deletes an existing transaction that belongs to the authenticated user.
+// @Tags Transactions
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Transaction ID"
+// @Success 200 {object} dto.MessageResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/transactions/{id} [delete]
 func (h *TransactionHandler) Delete(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {

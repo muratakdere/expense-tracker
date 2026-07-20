@@ -30,6 +30,19 @@ definitions:
       type:
         type: string
     type: object
+  dto.CreateTransactionRequest:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      date:
+        type: string
+      description:
+        type: string
+      type:
+        type: string
+    type: object
   dto.ErrorResponse:
     properties:
       error:
@@ -59,6 +72,22 @@ definitions:
       user:
         $ref: '#/definitions/dto.UserResponse'
     type: object
+  dto.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  dto.PaginationMeta:
+    properties:
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   dto.RegisterRequest:
     properties:
       age:
@@ -70,9 +99,53 @@ definitions:
       password:
         type: string
     type: object
+  dto.TransactionDataResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.TransactionResponse'
+    type: object
+  dto.TransactionListDataResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.TransactionResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/dto.PaginationMeta'
+    type: object
+  dto.TransactionResponse:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      date:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      type:
+        $ref: '#/definitions/models.TransactionType'
+    type: object
   dto.UpdateCategoryRequest:
     properties:
       name:
+        type: string
+      type:
+        type: string
+    type: object
+  dto.UpdateTransactionRequest:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      date:
+        type: string
+      description:
         type: string
       type:
         type: string
@@ -362,6 +435,190 @@ paths:
       summary: Get authenticated user profile
       tags:
       - Auth
+  /api/v1/transactions:
+    get:
+      description: Lists transactions for the authenticated user with optional filters
+        and pagination.
+      parameters:
+      - description: 'Filter by transaction type: income or expense'
+        in: query
+        name: type
+        type: string
+      - description: Filter by category ID
+        in: query
+        name: category_id
+        type: integer
+      - description: 'Filter by start date, format: YYYY-MM-DD'
+        in: query
+        name: start_date
+        type: string
+      - description: 'Filter by end date, format: YYYY-MM-DD'
+        in: query
+        name: end_date
+        type: string
+      - description: Filter by minimum amount
+        in: query
+        name: min_amount
+        type: string
+      - description: Filter by maximum amount
+        in: query
+        name: max_amount
+        type: string
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TransactionListDataResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List transactions
+      tags:
+      - Transactions
+    post:
+      consumes:
+      - application/json
+      description: Creates an income or expense transaction for the authenticated
+        user.
+      parameters:
+      - description: Create transaction request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTransactionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TransactionDataResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a transaction
+      tags:
+      - Transactions
+  /api/v1/transactions/{id}:
+    delete:
+      description: Deletes an existing transaction that belongs to the authenticated
+        user.
+      parameters:
+      - description: Transaction ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a transaction
+      tags:
+      - Transactions
+    put:
+      consumes:
+      - application/json
+      description: Updates an existing transaction that belongs to the authenticated
+        user.
+      parameters:
+      - description: Transaction ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Update transaction request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTransactionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TransactionDataResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a transaction
+      tags:
+      - Transactions
   /health:
     get:
       description: Returns a simple status response to confirm that the API is running.
