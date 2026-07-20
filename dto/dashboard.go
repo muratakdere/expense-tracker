@@ -9,6 +9,10 @@ type DashboardResponse struct {
 	MonthlySummary     []MonthlySummaryResponse  `json:"monthly_summary"`
 }
 
+type DashboardDataResponse struct {
+	Data DashboardResponse `json:"data"`
+}
+
 type CategoryExpenseResponse struct {
 	CategoryID   uint64 `json:"category_id"`
 	CategoryName string `json:"category_name"`

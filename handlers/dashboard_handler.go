@@ -18,6 +18,17 @@ func NewDashboardHandler(dashboardService *services.DashboardService) *Dashboard
 	return &DashboardHandler{dashboardService: dashboardService}
 }
 
+// Get godoc
+// @Summary Get dashboard
+// @Description Returns financial dashboard summary for the authenticated user. The result is cached in Redis for faster repeated reads.
+// @Tags Dashboard
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} dto.DashboardDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/dashboard [get]
 func (h *DashboardHandler) Get(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
