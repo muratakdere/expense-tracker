@@ -19,6 +19,20 @@ func NewCategoryHandler(categoryService *services.CategoryService) *CategoryHand
 	return &CategoryHandler{categoryService: categoryService}
 }
 
+// Create godoc
+// @Summary Create a category
+// @Description Creates an income or expense category for the authenticated user.
+// @Tags Categories
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body dto.CreateCategoryRequest true "Create category request"
+// @Success 201 {object} dto.CategoryDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/categories [post]
 func (h *CategoryHandler) Create(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -60,6 +74,17 @@ func (h *CategoryHandler) Create(c fiber.Ctx) error {
 	})
 }
 
+// List godoc
+// @Summary List categories
+// @Description Lists all categories that belong to the authenticated user.
+// @Tags Categories
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} dto.CategoryListDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/categories [get]
 func (h *CategoryHandler) List(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -85,6 +110,22 @@ func (h *CategoryHandler) List(c fiber.Ctx) error {
 	})
 }
 
+// Update godoc
+// @Summary Update a category
+// @Description Updates an existing category that belongs to the authenticated user.
+// @Tags Categories
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Category ID"
+// @Param request body dto.UpdateCategoryRequest true "Update category request"
+// @Success 200 {object} dto.CategoryDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/categories/{id} [put]
 func (h *CategoryHandler) Update(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
@@ -139,6 +180,19 @@ func (h *CategoryHandler) Update(c fiber.Ctx) error {
 	})
 }
 
+// Delete godoc
+// @Summary Delete a category
+// @Description Deletes an existing category that belongs to the authenticated user.
+// @Tags Categories
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Category ID"
+// @Success 204 "No Content"
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/categories/{id} [delete]
 func (h *CategoryHandler) Delete(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {

@@ -23,6 +23,14 @@ type CategoryResponse struct {
 	CreatedAt time.Time              `json:"created_at"`
 }
 
+type CategoryDataResponse struct {
+	Data CategoryResponse `json:"data"`
+}
+
+type CategoryListDataResponse struct {
+	Data []CategoryResponse `json:"data"`
+}
+
 func NewCategoryResponse(category models.Category) CategoryResponse {
 	return CategoryResponse{
 		ID:        category.ID,
