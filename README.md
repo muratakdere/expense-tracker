@@ -1,5 +1,7 @@
 # Expense Tracker API
 
+[![CI](https://github.com/muratakdere/expense-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/muratakdere/expense-tracker/actions/workflows/ci.yml)
+
 A production-oriented Expense Tracker REST API built with Go, Fiber, PostgreSQL, GORM, Redis, JWT, Docker, and Swagger.
 
 The goal of this project is not only to build a working API, but also to practice backend development patterns that are close to real-world Junior Go Backend Developer expectations.

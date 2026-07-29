@@ -35,3 +35,15 @@ jobs:
 
       - name: Run tests
         run: go test ./...
+
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build Docker image
+        run: docker build -t expense-tracker-api .
