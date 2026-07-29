@@ -50,6 +50,7 @@ The goal of this project is not only to build a working API, but also to practic
 | Cache | Redis |
 | Authentication | JWT, bcrypt |
 | API Documentation | Swagger / OpenAPI |
+| Database Migrations | Goose |
 | Containerization | Docker, Docker Compose |
 | Testing | Go testing, table-driven tests |
 
@@ -74,6 +75,7 @@ middleware/    HTTP middleware
 routes/        route registration
 utils/         shared utility code
 docs/          generated Swagger documentation
+migrations/    SQL database migrations
 ```
 
 Request flow:
@@ -270,6 +272,7 @@ Supported transaction query parameters:
 | `DB_MAX_IDLE_CONNS` | `5` | Maximum idle database connections |
 | `DB_CONN_MAX_LIFETIME` | `30m` | Maximum database connection lifetime |
 | `DB_CONN_MAX_IDLE_TIME` | `5m` | Maximum database connection idle time |
+| `DB_AUTO_MIGRATE` | `true` | Enables GORM AutoMigrate when `APP_ENV=development` |
 | `JWT_SECRET` | `development-secret-change-me` | Secret key used to sign JWT tokens |
 | `JWT_ACCESS_TOKEN_TTL` | `15m` | JWT access token lifetime |
 | `REDIS_HOST` | `localhost` | Redis host when running locally |
@@ -292,6 +295,38 @@ Main tables:
 - `transactions`
 
 In development mode, database tables are created automatically with GORM AutoMigrate.
+
+## Database Migrations
+
+The project includes SQL migration files under the `migrations/` directory.
+
+Migration files are intended to document and manage database schema changes in a production-oriented way. During local development, GORM AutoMigrate can still be enabled for convenience with `APP_ENV=development` and `DB_AUTO_MIGRATE=true`.
+
+Install Goose:
+
+```bash
+go install github.com/pressly/goose/v3/cmd/goose@latest
+```
+
+Check migration status:
+
+```bash
+goose -dir migrations postgres "host=localhost port=5432 user=expense_tracker password=expense_tracker_dev dbname=expense_tracker sslmode=disable" status
+```
+
+Apply migrations:
+
+```bash
+goose -dir migrations postgres "host=localhost port=5432 user=expense_tracker password=expense_tracker_dev dbname=expense_tracker sslmode=disable" up
+```
+
+Rollback the latest migration:
+
+```bash
+goose -dir migrations postgres "host=localhost port=5432 user=expense_tracker password=expense_tracker_dev dbname=expense_tracker sslmode=disable" down
+```
+
+> Note: Initial migrations are designed for a clean database. If your local Docker volume already contains tables created by AutoMigrate, reset the development database intentionally before applying the initial migrations.
 
 ## Redis Usage
 
@@ -330,6 +365,7 @@ Implemented:
 - Global middleware
 - Swagger documentation
 - Docker Compose setup
+- SQL database migrations
 
 Planned improvements:
 

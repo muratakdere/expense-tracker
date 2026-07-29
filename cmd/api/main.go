@@ -72,7 +72,7 @@ func run() error {
 
 	log.Printf("redis connection established")
 
-	if cfg.App.Environment == "development" {
+	if cfg.App.Environment == "development" && cfg.Database.AutoMigrate {
 		if err := database.AutoMigrate(databaseConnection.GORM); err != nil {
 			return fmt.Errorf("auto migrate database: %w", err)
 		}

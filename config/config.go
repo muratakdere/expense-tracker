@@ -21,6 +21,7 @@ const (
 	defaultDBMaxIdle            = 5
 	defaultDBLifetime           = 30 * time.Minute
 	defaultDBIdleTime           = 5 * time.Minute
+	defaultDBAutoMigrate        = true
 	defaultJWTSecret            = "development-secret-change-me"
 	defaultJWTTTL               = 15 * time.Minute
 	defaultRedisHost            = "localhost"
@@ -52,13 +53,14 @@ type HTTPConfig struct {
 }
 
 type DatabaseConfig struct {
-	Host     string
-	Port     int
-	User     string
-	Password string
-	Name     string
-	SSLMode  string
-	Pool     DatabasePoolConfig
+	Host        string
+	Port        int
+	User        string
+	Password    string
+	Name        string
+	SSLMode     string
+	AutoMigrate bool
+	Pool        DatabasePoolConfig
 }
 
 type DatabasePoolConfig struct {
@@ -121,6 +123,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	databaseAutoMigrate, err := getBoolEnv("DB_AUTO_MIGRATE", defaultDBAutoMigrate)
+	if err != nil {
+		return Config{}, err
+	}
+
 	jwtConfig, err := loadJWTConfig()
 	if err != nil {
 		return Config{}, err
@@ -141,13 +148,14 @@ func Load() (Config, error) {
 			Port: port,
 		},
 		Database: DatabaseConfig{
-			Host:     getEnv("DB_HOST", defaultDBHost),
-			Port:     databasePort,
-			User:     getEnv("DB_USER", defaultDBUser),
-			Password: getEnv("DB_PASSWORD", defaultDBPassword),
-			Name:     getEnv("DB_NAME", defaultDBName),
-			SSLMode:  sslMode,
-			Pool:     databasePool,
+			Host:        getEnv("DB_HOST", defaultDBHost),
+			Port:        databasePort,
+			User:        getEnv("DB_USER", defaultDBUser),
+			Password:    getEnv("DB_PASSWORD", defaultDBPassword),
+			Name:        getEnv("DB_NAME", defaultDBName),
+			SSLMode:     sslMode,
+			AutoMigrate: databaseAutoMigrate,
+			Pool:        databasePool,
 		},
 		JWT:   jwtConfig,
 		Redis: redisConfig,
@@ -170,6 +178,17 @@ func getIntEnv(key string, fallback int) (int, error) {
 	parsedValue, err := strconv.Atoi(value)
 	if err != nil {
 		return 0, fmt.Errorf("%s must be a valid integer: %w", key, err)
+	}
+
+	return parsedValue, nil
+}
+
+func getBoolEnv(key string, fallback bool) (bool, error) {
+	value := getEnv(key, strconv.FormatBool(fallback))
+
+	parsedValue, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a valid boolean: %w", key, err)
 	}
 
 	return parsedValue, nil

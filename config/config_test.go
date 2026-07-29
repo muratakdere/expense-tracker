@@ -79,12 +79,13 @@ func TestLoadDatabaseConfig(t *testing.T) {
 		{
 			name: "uses database defaults",
 			want: DatabaseConfig{
-				Host:     "localhost",
-				Port:     5432,
-				User:     "expense_tracker",
-				Password: "expense_tracker_dev",
-				Name:     "expense_tracker",
-				SSLMode:  "disable",
+				Host:        "localhost",
+				Port:        5432,
+				User:        "expense_tracker",
+				Password:    "expense_tracker_dev",
+				Name:        "expense_tracker",
+				SSLMode:     "disable",
+				AutoMigrate: true,
 				Pool: DatabasePoolConfig{
 					MaxOpenConns:    25,
 					MaxIdleConns:    5,
@@ -106,14 +107,16 @@ func TestLoadDatabaseConfig(t *testing.T) {
 				"DB_MAX_IDLE_CONNS":     "10",
 				"DB_CONN_MAX_LIFETIME":  "1h",
 				"DB_CONN_MAX_IDLE_TIME": "10m",
+				"DB_AUTO_MIGRATE":       "false",
 			},
 			want: DatabaseConfig{
-				Host:     "postgres.internal",
-				Port:     5433,
-				User:     "api_user",
-				Password: "secret",
-				Name:     "finance",
-				SSLMode:  "require",
+				Host:        "postgres.internal",
+				Port:        5433,
+				User:        "api_user",
+				Password:    "secret",
+				Name:        "finance",
+				SSLMode:     "require",
+				AutoMigrate: false,
 				Pool: DatabasePoolConfig{
 					MaxOpenConns:    40,
 					MaxIdleConns:    10,
@@ -158,6 +161,13 @@ func TestLoadDatabaseConfig(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "rejects invalid auto migrate flag",
+			env: map[string]string{
+				"DB_AUTO_MIGRATE": "sometimes",
+			},
+			wantErr: true,
+		},
 	}
 
 	keys := []string{
@@ -171,6 +181,7 @@ func TestLoadDatabaseConfig(t *testing.T) {
 		"DB_MAX_IDLE_CONNS",
 		"DB_CONN_MAX_LIFETIME",
 		"DB_CONN_MAX_IDLE_TIME",
+		"DB_AUTO_MIGRATE",
 	}
 
 	for _, tt := range tests {
