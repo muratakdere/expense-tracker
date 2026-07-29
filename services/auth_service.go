@@ -22,6 +22,7 @@ var (
 	ErrInvalidCredentials   = errors.New("invalid credentials")
 	ErrUserNotFound         = errors.New("user not found")
 	ErrTooManyLoginAttempts = errors.New("too many login attempts")
+	ErrInvalidRefreshToken  = errors.New("invalid refresh token")
 )
 
 type RegisterUserInput struct {
@@ -37,8 +38,22 @@ type LoginUserInput struct {
 }
 
 type LoginResult struct {
-	User        *models.User
-	AccessToken string
+	User         *models.User
+	AccessToken  string
+	RefreshToken string
+}
+
+type RefreshTokenInput struct {
+	RefreshToken string
+}
+
+type RefreshResult struct {
+	AccessToken  string
+	RefreshToken string
+}
+
+type LogoutInput struct {
+	RefreshToken string
 }
 
 type ProfileCache interface {
@@ -55,7 +70,9 @@ type LoginRateLimiter interface {
 
 type AuthService struct {
 	users                     repositories.UserRepository
+	refreshTokens             repositories.RefreshTokenRepository
 	jwtManager                *utils.JWTManager
+	refreshTokenTTL           time.Duration
 	profileCache              ProfileCache
 	profileCacheTTL           time.Duration
 	loginRateLimiter          LoginRateLimiter
@@ -65,7 +82,9 @@ type AuthService struct {
 
 func NewAuthService(
 	users repositories.UserRepository,
+	refreshTokens repositories.RefreshTokenRepository,
 	jwtManager *utils.JWTManager,
+	refreshTokenTTL time.Duration,
 	profileCache ProfileCache,
 	profileCacheTTL time.Duration,
 	loginRateLimiter LoginRateLimiter,
@@ -74,7 +93,9 @@ func NewAuthService(
 ) *AuthService {
 	return &AuthService{
 		users:                     users,
+		refreshTokens:             refreshTokens,
 		jwtManager:                jwtManager,
+		refreshTokenTTL:           refreshTokenTTL,
 		profileCache:              profileCache,
 		profileCacheTTL:           profileCacheTTL,
 		loginRateLimiter:          loginRateLimiter,
@@ -146,12 +167,91 @@ func (s *AuthService) Login(ctx context.Context, input LoginUserInput) (*LoginRe
 		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
+	refreshToken, err := s.createRefreshToken(ctx, user.ID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+
 	s.resetFailedLogin(ctx, normalizedInput.Email)
 
 	return &LoginResult{
-		User:        user,
-		AccessToken: accessToken,
+		User:         user,
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
 	}, nil
+}
+
+func (s *AuthService) Refresh(ctx context.Context, input RefreshTokenInput) (*RefreshResult, error) {
+	normalizedInput, err := normalizeAndValidateRefreshTokenInput(input.RefreshToken)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+
+	newRefreshToken, err := utils.GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	oldTokenHash := utils.HashRefreshToken(normalizedInput)
+	newTokenHash := utils.HashRefreshToken(newRefreshToken)
+
+	oldRefreshToken, err := s.refreshTokens.Rotate(ctx, oldTokenHash, newTokenHash, now.Add(s.refreshTokenTTL), now)
+	if errors.Is(err, repositories.ErrRefreshTokenNotFound) {
+		return nil, ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return nil, fmt.Errorf("rotate refresh token: %w", err)
+	}
+
+	accessToken, err := s.jwtManager.GenerateAccessToken(oldRefreshToken.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
+	}
+
+	return &RefreshResult{
+		AccessToken:  accessToken,
+		RefreshToken: newRefreshToken,
+	}, nil
+}
+
+func (s *AuthService) Logout(ctx context.Context, input LogoutInput) error {
+	refreshToken, err := normalizeAndValidateRefreshTokenInput(input.RefreshToken)
+	if err != nil {
+		return err
+	}
+
+	tokenHash := utils.HashRefreshToken(refreshToken)
+	err = s.refreshTokens.Revoke(ctx, tokenHash, time.Now())
+	if errors.Is(err, repositories.ErrRefreshTokenNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("revoke refresh token: %w", err)
+	}
+
+	return nil
+}
+
+func (s *AuthService) createRefreshToken(ctx context.Context, userID uint64, now time.Time) (string, error) {
+	refreshToken, err := utils.GenerateRefreshToken()
+	if err != nil {
+		return "", fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	tokenHash := utils.HashRefreshToken(refreshToken)
+	model := &models.RefreshToken{
+		UserID:    userID,
+		TokenHash: tokenHash,
+		ExpiresAt: now.Add(s.refreshTokenTTL),
+	}
+
+	if err := s.refreshTokens.Create(ctx, model); err != nil {
+		return "", fmt.Errorf("create refresh token: %w", err)
+	}
+
+	return refreshToken, nil
 }
 
 func (s *AuthService) isLoginBlocked(ctx context.Context, email string) bool {
@@ -239,4 +339,13 @@ func normalizeAndValidateLoginInput(input LoginUserInput) (LoginUserInput, error
 	}
 
 	return input, nil
+}
+
+func normalizeAndValidateRefreshTokenInput(refreshToken string) (string, error) {
+	refreshToken = strings.TrimSpace(refreshToken)
+	if refreshToken == "" {
+		return "", fmt.Errorf("%w: refresh_token is required", ErrInvalidRefreshToken)
+	}
+
+	return refreshToken, nil
 }

@@ -8,6 +8,7 @@ type User struct {
 	PasswordHash string `gorm:"column:password;type:varchar(255);not null"`
 	Age          int    `gorm:"not null;check:users_age_non_negative,age >= 0"`
 
-	Categories   []Category    `gorm:"foreignKey:UserID"`
-	Transactions []Transaction `gorm:"foreignKey:UserID"`
+	Categories    []Category     `gorm:"foreignKey:UserID"`
+	Transactions  []Transaction  `gorm:"foreignKey:UserID"`
+	RefreshTokens []RefreshToken `gorm:"foreignKey:UserID"`
 }

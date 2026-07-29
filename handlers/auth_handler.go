@@ -57,7 +57,7 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 
 // Login godoc
 // @Summary Login
-// @Description Authenticates a user with email and password, then returns a JWT access token.
+// @Description Authenticates a user with email and password, then returns an access token and a refresh token.
 // @Tags Auth
 // @Accept json
 // @Produce json
@@ -91,7 +91,68 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return dataResponse(c, fiber.StatusOK, dto.NewLoginResponse(*result.User, result.AccessToken))
+	return dataResponse(c, fiber.StatusOK, dto.NewLoginResponse(*result.User, result.AccessToken, result.RefreshToken))
+}
+
+// Refresh godoc
+// @Summary Refresh access token
+// @Description Rotates a valid refresh token and returns a new access token and refresh token.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.RefreshTokenRequest true "Refresh token request"
+// @Success 200 {object} dto.RefreshTokenDataResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/auth/refresh [post]
+func (h *AuthHandler) Refresh(c fiber.Ctx) error {
+	var request dto.RefreshTokenRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
+	}
+
+	result, err := h.authService.Refresh(c.Context(), services.RefreshTokenInput{
+		RefreshToken: request.RefreshToken,
+	})
+	if errors.Is(err, services.ErrInvalidRefreshToken) {
+		return errorResponse(c, fiber.StatusUnauthorized, "invalid refresh token")
+	}
+	if err != nil {
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
+	}
+
+	return dataResponse(c, fiber.StatusOK, dto.NewRefreshTokenResponse(result.AccessToken, result.RefreshToken))
+}
+
+// Logout godoc
+// @Summary Logout
+// @Description Revokes a refresh token so it can no longer be used.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.LogoutRequest true "Logout request"
+// @Success 204
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /api/v1/auth/logout [post]
+func (h *AuthHandler) Logout(c fiber.Ctx) error {
+	var request dto.LogoutRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
+	}
+
+	err := h.authService.Logout(c.Context(), services.LogoutInput{
+		RefreshToken: request.RefreshToken,
+	})
+	if errors.Is(err, services.ErrInvalidRefreshToken) {
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
+	}
+	if err != nil {
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // Profile godoc

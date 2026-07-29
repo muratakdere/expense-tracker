@@ -19,3 +19,7 @@ type UserDataResponse struct {
 type LoginDataResponse struct {
 	Data LoginResponse `json:"data"`
 }
+
+type RefreshTokenDataResponse struct {
+	Data RefreshTokenResponse `json:"data"`
+}

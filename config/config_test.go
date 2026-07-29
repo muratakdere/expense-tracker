@@ -218,32 +218,49 @@ func TestLoadJWTConfig(t *testing.T) {
 		{
 			name: "uses jwt defaults",
 			want: JWTConfig{
-				Secret:         "development-secret-change-me",
-				AccessTokenTTL: 15 * time.Minute,
+				Secret:          "development-secret-change-me",
+				AccessTokenTTL:  15 * time.Minute,
+				RefreshTokenTTL: 7 * 24 * time.Hour,
 			},
 		},
 		{
 			name: "loads custom jwt variables",
 			env: map[string]string{
-				"JWT_SECRET":           "custom-secret",
-				"JWT_ACCESS_TOKEN_TTL": "30m",
+				"JWT_SECRET":            "custom-secret",
+				"JWT_ACCESS_TOKEN_TTL":  "30m",
+				"JWT_REFRESH_TOKEN_TTL": "720h",
 			},
 			want: JWTConfig{
-				Secret:         "custom-secret",
-				AccessTokenTTL: 30 * time.Minute,
+				Secret:          "custom-secret",
+				AccessTokenTTL:  30 * time.Minute,
+				RefreshTokenTTL: 30 * 24 * time.Hour,
 			},
 		},
 		{
-			name: "rejects invalid ttl",
+			name: "rejects invalid access token ttl",
 			env: map[string]string{
 				"JWT_ACCESS_TOKEN_TTL": "forever",
 			},
 			wantErr: true,
 		},
 		{
-			name: "rejects non-positive ttl",
+			name: "rejects non-positive access token ttl",
 			env: map[string]string{
 				"JWT_ACCESS_TOKEN_TTL": "0s",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects invalid refresh token ttl",
+			env: map[string]string{
+				"JWT_REFRESH_TOKEN_TTL": "forever",
+			},
+			wantErr: true,
+		},
+		{
+			name: "rejects non-positive refresh token ttl",
+			env: map[string]string{
+				"JWT_REFRESH_TOKEN_TTL": "0s",
 			},
 			wantErr: true,
 		},
@@ -252,6 +269,7 @@ func TestLoadJWTConfig(t *testing.T) {
 	keys := []string{
 		"JWT_SECRET",
 		"JWT_ACCESS_TOKEN_TTL",
+		"JWT_REFRESH_TOKEN_TTL",
 	}
 
 	for _, tt := range tests {

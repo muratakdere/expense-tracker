@@ -9,7 +9,8 @@ The goal of this project is not only to build a working API, but also to practic
 ## Features
 
 - User registration and login
-- JWT-based authentication
+- JWT access token authentication
+- Refresh token rotation and logout/revoke support
 - Password hashing with bcrypt
 - Authenticated user profile endpoint
 - Category CRUD operations
@@ -198,6 +199,20 @@ In Swagger UI, use the `Authorize` button and enter:
 Bearer <access_token>
 ```
 
+5. When the access token expires, use the refresh token to receive a new token pair:
+
+```text
+POST /api/v1/auth/refresh
+```
+
+6. To logout, revoke the refresh token:
+
+```text
+POST /api/v1/auth/logout
+```
+
+The API stores only a SHA-256 hash of each refresh token in PostgreSQL. Refresh tokens are rotated on every successful refresh request: the old refresh token is revoked and a new refresh token is issued.
+
 ## Main Endpoints
 
 ### Health
@@ -211,7 +226,9 @@ Bearer <access_token>
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | POST | `/api/v1/auth/register` | Register a new user |
-| POST | `/api/v1/auth/login` | Login and receive JWT access token |
+| POST | `/api/v1/auth/login` | Login and receive access and refresh tokens |
+| POST | `/api/v1/auth/refresh` | Rotate refresh token and receive a new token pair |
+| POST | `/api/v1/auth/logout` | Revoke refresh token |
 | GET | `/api/v1/profile` | Get authenticated user profile |
 
 ### Categories
@@ -275,6 +292,7 @@ Supported transaction query parameters:
 | `DB_AUTO_MIGRATE` | `true` | Enables GORM AutoMigrate when `APP_ENV=development` |
 | `JWT_SECRET` | `development-secret-change-me` | Secret key used to sign JWT tokens |
 | `JWT_ACCESS_TOKEN_TTL` | `15m` | JWT access token lifetime |
+| `JWT_REFRESH_TOKEN_TTL` | `168h` | Refresh token lifetime |
 | `REDIS_HOST` | `localhost` | Redis host when running locally |
 | `REDIS_PORT` | `6379` | Redis port |
 | `REDIS_PASSWORD` | empty | Redis password |
@@ -293,6 +311,7 @@ Main tables:
 - `users`
 - `categories`
 - `transactions`
+- `refresh_tokens`
 
 In development mode, database tables are created automatically with GORM AutoMigrate.
 

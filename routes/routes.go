@@ -27,11 +27,12 @@ func Register(
 	loginRateLimitWindow time.Duration,
 ) {
 	userRepository := repositories.NewUserRepository(db)
+	refreshTokenRepository := repositories.NewRefreshTokenRepository(db)
 	categoryRepository := repositories.NewCategoryRepository(db)
 	transactionRepository := repositories.NewTransactionRepository(db)
 	dashboardRepository := repositories.NewDashboardRepository(db)
 	jwtManager := utils.NewJWTManager(cfg)
-	authService := services.NewAuthService(userRepository, jwtManager, profileCache, profileCacheTTL, loginRateLimiter, loginRateLimitMaxAttempts, loginRateLimitWindow)
+	authService := services.NewAuthService(userRepository, refreshTokenRepository, jwtManager, cfg.RefreshTokenTTL, profileCache, profileCacheTTL, loginRateLimiter, loginRateLimitMaxAttempts, loginRateLimitWindow)
 	categoryService := services.NewCategoryService(categoryRepository)
 	transactionService := services.NewTransactionService(transactionRepository, categoryRepository, dashboardCache)
 	dashboardService := services.NewDashboardService(dashboardRepository, dashboardCache, dashboardCacheTTL)
@@ -46,6 +47,8 @@ func Register(
 
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/login", authHandler.Login)
+	auth.Post("/refresh", authHandler.Refresh)
+	auth.Post("/logout", authHandler.Logout)
 
 	protected := v1.Group("", middleware.JWTAuth(jwtManager))
 	protected.Get("/profile", authHandler.Profile)

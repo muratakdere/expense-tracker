@@ -24,6 +24,7 @@ const (
 	defaultDBAutoMigrate        = true
 	defaultJWTSecret            = "development-secret-change-me"
 	defaultJWTTTL               = 15 * time.Minute
+	defaultJWTRefreshTTL        = 7 * 24 * time.Hour
 	defaultRedisHost            = "localhost"
 	defaultRedisPort            = 6379
 	defaultRedisDB              = 0
@@ -71,8 +72,9 @@ type DatabasePoolConfig struct {
 }
 
 type JWTConfig struct {
-	Secret         string
-	AccessTokenTTL time.Duration
+	Secret          string
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
 }
 
 type RedisConfig struct {
@@ -266,9 +268,15 @@ func loadJWTConfig() (JWTConfig, error) {
 		return JWTConfig{}, err
 	}
 
+	refreshTokenTTL, err := getDurationEnv("JWT_REFRESH_TOKEN_TTL", defaultJWTRefreshTTL)
+	if err != nil {
+		return JWTConfig{}, err
+	}
+
 	config := JWTConfig{
-		Secret:         getEnv("JWT_SECRET", defaultJWTSecret),
-		AccessTokenTTL: accessTokenTTL,
+		Secret:          getEnv("JWT_SECRET", defaultJWTSecret),
+		AccessTokenTTL:  accessTokenTTL,
+		RefreshTokenTTL: refreshTokenTTL,
 	}
 
 	if err := validateJWTConfig(config); err != nil {
@@ -363,6 +371,9 @@ func validateJWTConfig(config JWTConfig) error {
 	}
 	if config.AccessTokenTTL <= 0 {
 		return fmt.Errorf("JWT_ACCESS_TOKEN_TTL must be greater than zero")
+	}
+	if config.RefreshTokenTTL <= 0 {
+		return fmt.Errorf("JWT_REFRESH_TOKEN_TTL must be greater than zero")
 	}
 
 	return nil

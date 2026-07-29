@@ -130,6 +130,83 @@ func (l *fakeLoginRateLimiter) Reset(ctx context.Context, email string) error {
 	return nil
 }
 
+type fakeRefreshTokenRepository struct {
+	tokens       map[string]models.RefreshToken
+	nextID       uint64
+	createCalled bool
+	rotateCalled bool
+	revokeCalled bool
+}
+
+func newFakeRefreshTokenRepository(tokens ...models.RefreshToken) *fakeRefreshTokenRepository {
+	repository := &fakeRefreshTokenRepository{
+		tokens: make(map[string]models.RefreshToken),
+		nextID: 1,
+	}
+
+	for _, token := range tokens {
+		if token.ID == 0 {
+			token.ID = repository.nextID
+			repository.nextID++
+		}
+		if token.ID >= repository.nextID {
+			repository.nextID = token.ID + 1
+		}
+
+		repository.tokens[token.TokenHash] = token
+	}
+
+	return repository
+}
+
+func (r *fakeRefreshTokenRepository) Create(ctx context.Context, refreshToken *models.RefreshToken) error {
+	r.createCalled = true
+	refreshToken.ID = r.nextID
+	r.nextID++
+
+	r.tokens[refreshToken.TokenHash] = *refreshToken
+
+	return nil
+}
+
+func (r *fakeRefreshTokenRepository) Rotate(ctx context.Context, oldTokenHash, newTokenHash string, newExpiresAt, now time.Time) (*models.RefreshToken, error) {
+	r.rotateCalled = true
+
+	oldRefreshToken, ok := r.tokens[oldTokenHash]
+	if !ok || oldRefreshToken.RevokedAt != nil || !oldRefreshToken.ExpiresAt.After(now) {
+		return nil, repositories.ErrRefreshTokenNotFound
+	}
+
+	newRefreshToken := models.RefreshToken{
+		BaseModel: models.BaseModel{ID: r.nextID},
+		UserID:    oldRefreshToken.UserID,
+		TokenHash: newTokenHash,
+		ExpiresAt: newExpiresAt,
+	}
+	r.nextID++
+	r.tokens[newTokenHash] = newRefreshToken
+
+	oldRefreshToken.RevokedAt = &now
+	oldRefreshToken.ReplacedByTokenID = &newRefreshToken.ID
+	r.tokens[oldTokenHash] = oldRefreshToken
+
+	return &oldRefreshToken, nil
+}
+
+func (r *fakeRefreshTokenRepository) Revoke(ctx context.Context, tokenHash string, revokedAt time.Time) error {
+	r.revokeCalled = true
+
+	refreshToken, ok := r.tokens[tokenHash]
+	if !ok || refreshToken.RevokedAt != nil {
+		return repositories.ErrRefreshTokenNotFound
+	}
+
+	refreshToken.RevokedAt = &revokedAt
+	r.tokens[tokenHash] = refreshToken
+
+	return nil
+}
+
 func TestAuthService_Register(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -215,7 +292,7 @@ func TestAuthService_Register(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repository := newFakeUserRepository(tt.existingUser...)
-			service := NewAuthService(repository, nil, nil, 0, nil, 0, 0)
+			service := NewAuthService(repository, nil, nil, 0, nil, 0, nil, 0, 0)
 
 			user, err := service.Register(t.Context(), tt.input)
 
@@ -327,7 +404,7 @@ func TestAuthServiceGetProfileReturnsCachedUser(t *testing.T) {
 			Age:       25,
 		},
 	}
-	service := NewAuthService(repository, nil, cache, time.Minute, nil, 0, 0)
+	service := NewAuthService(repository, nil, nil, 0, cache, time.Minute, nil, 0, 0)
 
 	got, err := service.GetProfile(t.Context(), 12)
 	if err != nil {
@@ -354,7 +431,7 @@ func TestAuthServiceGetProfileCachesDatabaseUser(t *testing.T) {
 		},
 	}
 	cache := &fakeProfileCache{}
-	service := NewAuthService(repository, nil, cache, time.Minute, nil, 0, 0)
+	service := NewAuthService(repository, nil, nil, 0, cache, time.Minute, nil, 0, 0)
 
 	got, err := service.GetProfile(t.Context(), 12)
 	if err != nil {
@@ -374,7 +451,7 @@ func TestAuthServiceGetProfileCachesDatabaseUser(t *testing.T) {
 func TestAuthServiceGetProfileReturnsNotFound(t *testing.T) {
 	repository := &fakeUserRepository{}
 	cache := &fakeProfileCache{}
-	service := NewAuthService(repository, nil, cache, time.Minute, nil, 0, 0)
+	service := NewAuthService(repository, nil, nil, 0, cache, time.Minute, nil, 0, 0)
 
 	_, err := service.GetProfile(t.Context(), 12)
 
@@ -392,7 +469,7 @@ func TestAuthServiceGetProfileReturnsNotFound(t *testing.T) {
 func TestAuthServiceLoginRejectsBlockedEmail(t *testing.T) {
 	repository := &fakeUserRepository{}
 	limiter := &fakeLoginRateLimiter{blocked: true}
-	service := NewAuthService(repository, nil, nil, 0, limiter, 5, time.Minute)
+	service := NewAuthService(repository, nil, nil, 0, nil, 0, limiter, 5, time.Minute)
 
 	_, err := service.Login(t.Context(), LoginUserInput{
 		Email:    "murat@example.com",
@@ -409,7 +486,7 @@ func TestAuthServiceLoginRejectsBlockedEmail(t *testing.T) {
 func TestAuthServiceLoginRecordsFailureForInvalidCredentials(t *testing.T) {
 	repository := &fakeUserRepository{}
 	limiter := &fakeLoginRateLimiter{}
-	service := NewAuthService(repository, nil, nil, 0, limiter, 5, time.Minute)
+	service := NewAuthService(repository, nil, nil, 0, nil, 0, limiter, 5, time.Minute)
 
 	_, err := service.Login(t.Context(), LoginUserInput{
 		Email:    "missing@example.com",
@@ -441,7 +518,7 @@ func TestAuthServiceLoginRecordsFailureForWrongPassword(t *testing.T) {
 		Secret:         "test-secret",
 		AccessTokenTTL: time.Minute,
 	})
-	service := NewAuthService(repository, jwtManager, nil, 0, limiter, 5, time.Minute)
+	service := NewAuthService(repository, nil, jwtManager, 0, nil, 0, limiter, 5, time.Minute)
 
 	_, err = service.Login(t.Context(), LoginUserInput{
 		Email:    "murat@example.com",
@@ -477,7 +554,8 @@ func TestAuthServiceLoginResetsFailuresOnSuccess(t *testing.T) {
 		Secret:         "test-secret",
 		AccessTokenTTL: time.Minute,
 	})
-	service := NewAuthService(repository, jwtManager, nil, 0, limiter, 5, time.Minute)
+	refreshTokens := newFakeRefreshTokenRepository()
+	service := NewAuthService(repository, refreshTokens, jwtManager, 7*24*time.Hour, nil, 0, limiter, 5, time.Minute)
 
 	result, err := service.Login(t.Context(), LoginUserInput{
 		Email:    "murat@example.com",
@@ -489,7 +567,86 @@ func TestAuthServiceLoginResetsFailuresOnSuccess(t *testing.T) {
 	if result.AccessToken == "" {
 		t.Fatal("access token should not be empty")
 	}
+	if result.RefreshToken == "" {
+		t.Fatal("refresh token should not be empty")
+	}
+	if !refreshTokens.createCalled {
+		t.Fatal("refresh token should be stored after successful login")
+	}
 	if !limiter.resetCalled {
 		t.Fatal("reset should be called after successful login")
+	}
+}
+
+func TestAuthServiceRefreshRotatesRefreshToken(t *testing.T) {
+	refreshToken := "valid-refresh-token"
+	tokenHash := utils.HashRefreshToken(refreshToken)
+	refreshTokens := newFakeRefreshTokenRepository(models.RefreshToken{
+		BaseModel: models.BaseModel{ID: 1},
+		UserID:    12,
+		TokenHash: tokenHash,
+		ExpiresAt: time.Now().Add(time.Hour),
+	})
+	jwtManager := utils.NewJWTManager(config.JWTConfig{
+		Secret:         "test-secret",
+		AccessTokenTTL: time.Minute,
+	})
+	service := NewAuthService(newFakeUserRepository(), refreshTokens, jwtManager, 7*24*time.Hour, nil, 0, nil, 0, 0)
+
+	result, err := service.Refresh(t.Context(), RefreshTokenInput{
+		RefreshToken: refreshToken,
+	})
+	if err != nil {
+		t.Fatalf("error = %v, want nil", err)
+	}
+	if result.AccessToken == "" {
+		t.Fatal("access token should not be empty")
+	}
+	if result.RefreshToken == "" {
+		t.Fatal("new refresh token should not be empty")
+	}
+	if result.RefreshToken == refreshToken {
+		t.Fatal("refresh token should be rotated")
+	}
+	if !refreshTokens.rotateCalled {
+		t.Fatal("refresh token repository rotate should be called")
+	}
+}
+
+func TestAuthServiceRefreshRejectsInvalidRefreshToken(t *testing.T) {
+	refreshTokens := newFakeRefreshTokenRepository()
+	jwtManager := utils.NewJWTManager(config.JWTConfig{
+		Secret:         "test-secret",
+		AccessTokenTTL: time.Minute,
+	})
+	service := NewAuthService(newFakeUserRepository(), refreshTokens, jwtManager, 7*24*time.Hour, nil, 0, nil, 0, 0)
+
+	_, err := service.Refresh(t.Context(), RefreshTokenInput{
+		RefreshToken: "missing-refresh-token",
+	})
+	if !errors.Is(err, ErrInvalidRefreshToken) {
+		t.Fatalf("error = %v, want %v", err, ErrInvalidRefreshToken)
+	}
+}
+
+func TestAuthServiceLogoutRevokesRefreshToken(t *testing.T) {
+	refreshToken := "valid-refresh-token"
+	tokenHash := utils.HashRefreshToken(refreshToken)
+	refreshTokens := newFakeRefreshTokenRepository(models.RefreshToken{
+		BaseModel: models.BaseModel{ID: 1},
+		UserID:    12,
+		TokenHash: tokenHash,
+		ExpiresAt: time.Now().Add(time.Hour),
+	})
+	service := NewAuthService(newFakeUserRepository(), refreshTokens, nil, 0, nil, 0, nil, 0, 0)
+
+	err := service.Logout(t.Context(), LogoutInput{
+		RefreshToken: refreshToken,
+	})
+	if err != nil {
+		t.Fatalf("error = %v, want nil", err)
+	}
+	if !refreshTokens.revokeCalled {
+		t.Fatal("refresh token repository revoke should be called")
 	}
 }
