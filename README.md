@@ -6,6 +6,19 @@ A production-oriented Expense Tracker REST API built with Go, Fiber, PostgreSQL,
 
 The goal of this project is not only to build a working API, but also to practice backend development patterns that are close to real-world Junior Go Backend Developer expectations.
 
+## Project Highlights
+
+- Layered architecture with handler, service, repository, model, DTO, middleware, and utility layers
+- JWT access token authentication with refresh token rotation
+- Refresh tokens stored as SHA-256 hashes instead of plain text
+- Logout support through refresh token revocation
+- PostgreSQL schema represented with both GORM models and SQL migration files
+- Redis used for dashboard cache, profile cache, and login rate limiting
+- Transaction filtering with pagination
+- Swagger/OpenAPI documentation for manual API exploration
+- Docker Compose setup for API, PostgreSQL, and Redis
+- GitHub Actions CI running tests, `go vet`, and Docker image build checks
+
 ## Features
 
 - User registration and login
@@ -321,6 +334,8 @@ The project includes SQL migration files under the `migrations/` directory.
 
 Migration files are intended to document and manage database schema changes in a production-oriented way. During local development, GORM AutoMigrate can still be enabled for convenience with `APP_ENV=development` and `DB_AUTO_MIGRATE=true`.
 
+In a production-like workflow, the API should not change the schema automatically. Instead, migrations would be applied first and the API would start with `DB_AUTO_MIGRATE=false`.
+
 Install Goose:
 
 ```bash
@@ -371,11 +386,40 @@ Run static analysis:
 go vet ./...
 ```
 
+## Continuous Integration
+
+GitHub Actions runs on every push to `main`.
+
+The CI workflow checks:
+
+- Go tests
+- `go vet`
+- Docker image build
+
+## Learning Outcomes
+
+This project was built to practice backend development concepts that are commonly expected from a Junior Go Backend Developer:
+
+- Designing a layered backend architecture
+- Separating HTTP handlers, business logic, and database access
+- Working with PostgreSQL relationships and indexes
+- Using GORM models while understanding SQL migrations
+- Managing JWT access tokens and refresh token lifecycle
+- Hashing passwords with bcrypt
+- Storing sensitive refresh tokens safely as hashes
+- Using Redis for cache and rate limiting use cases
+- Applying context-aware database and cache operations
+- Writing unit tests with table-driven test style
+- Running the application with Docker Compose
+- Documenting APIs with Swagger/OpenAPI
+- Validating code through GitHub Actions CI
+
 ## Project Status
 
 Implemented:
 
 - Authentication
+- Refresh token rotation and logout/revoke support
 - Categories
 - Transactions
 - Dashboard
@@ -385,11 +429,12 @@ Implemented:
 - Swagger documentation
 - Docker Compose setup
 - SQL database migrations
-
-Planned improvements:
-
-- More unit tests
+- Unit tests
 - GitHub Actions CI
-- Refresh token support
-- Standardized error response helpers
-- More detailed README examples
+
+Possible future improvements:
+
+- More integration tests
+- Refresh token cleanup job for expired/revoked records
+- Deployment pipeline with CD
+- Observability with structured logs, metrics, and tracing
