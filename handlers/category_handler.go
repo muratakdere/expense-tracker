@@ -36,16 +36,12 @@ func NewCategoryHandler(categoryService *services.CategoryService) *CategoryHand
 func (h *CategoryHandler) Create(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	var request dto.CreateCategoryRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	category, err := h.categoryService.Create(c.Context(), services.CreateCategoryInput{
@@ -54,24 +50,16 @@ func (h *CategoryHandler) Create(c fiber.Ctx) error {
 		Type:   request.Type,
 	})
 	if errors.Is(err, services.ErrInvalidCategoryInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrCategoryAlreadyExists) {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "category already exists",
-		})
+		return errorResponse(c, fiber.StatusConflict, "category already exists")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"data": dto.NewCategoryResponse(*category),
-	})
+	return dataResponse(c, fiber.StatusCreated, dto.NewCategoryResponse(*category))
 }
 
 // List godoc
@@ -88,26 +76,18 @@ func (h *CategoryHandler) Create(c fiber.Ctx) error {
 func (h *CategoryHandler) List(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	categories, err := h.categoryService.List(c.Context(), userID)
 	if errors.Is(err, services.ErrInvalidCategoryInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewCategoryResponses(categories),
-	})
+	return dataResponse(c, fiber.StatusOK, dto.NewCategoryResponses(categories))
 }
 
 // Update godoc
@@ -129,23 +109,17 @@ func (h *CategoryHandler) List(c fiber.Ctx) error {
 func (h *CategoryHandler) Update(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	categoryID, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || categoryID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid category id",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid category id")
 	}
 
 	var request dto.UpdateCategoryRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	category, err := h.categoryService.Update(c.Context(), services.UpdateCategoryInput{
@@ -155,29 +129,19 @@ func (h *CategoryHandler) Update(c fiber.Ctx) error {
 		Type:       request.Type,
 	})
 	if errors.Is(err, services.ErrInvalidCategoryInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrCategoryNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "category not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "category not found")
 	}
 	if errors.Is(err, services.ErrCategoryAlreadyExists) {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "category already exists",
-		})
+		return errorResponse(c, fiber.StatusConflict, "category already exists")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewCategoryResponse(*category),
-	})
+	return dataResponse(c, fiber.StatusOK, dto.NewCategoryResponse(*category))
 }
 
 // Delete godoc
@@ -196,33 +160,23 @@ func (h *CategoryHandler) Update(c fiber.Ctx) error {
 func (h *CategoryHandler) Delete(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	categoryID, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || categoryID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid category id",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid category id")
 	}
 
 	err = h.categoryService.Delete(c.Context(), userID, categoryID)
 	if errors.Is(err, services.ErrInvalidCategoryInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrCategoryNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "category not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "category not found")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)

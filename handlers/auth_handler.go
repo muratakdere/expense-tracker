@@ -33,9 +33,7 @@ func NewAuthHandler(authService *services.AuthService) *AuthHandler {
 func (h *AuthHandler) Register(c fiber.Ctx) error {
 	var request dto.RegisterRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	user, err := h.authService.Register(c.Context(), services.RegisterUserInput{
@@ -45,24 +43,16 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 		Age:      request.Age,
 	})
 	if errors.Is(err, services.ErrInvalidRegisterInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrEmailAlreadyExists) {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "email already exists",
-		})
+		return errorResponse(c, fiber.StatusConflict, "email already exists")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"data": dto.NewUserResponse(*user),
-	})
+	return dataResponse(c, fiber.StatusCreated, dto.NewUserResponse(*user))
 }
 
 // Login godoc
@@ -81,9 +71,7 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var request dto.LoginRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	result, err := h.authService.Login(c.Context(), services.LoginUserInput{
@@ -91,29 +79,19 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		Password: request.Password,
 	})
 	if errors.Is(err, services.ErrInvalidLoginInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrInvalidCredentials) {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "invalid credentials",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "invalid credentials")
 	}
 	if errors.Is(err, services.ErrTooManyLoginAttempts) {
-		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-			"error": "too many login attempts, please try again later",
-		})
+		return errorResponse(c, fiber.StatusTooManyRequests, "too many login attempts, please try again later")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewLoginResponse(*result.User, result.AccessToken),
-	})
+	return dataResponse(c, fiber.StatusOK, dto.NewLoginResponse(*result.User, result.AccessToken))
 }
 
 // Profile godoc
@@ -130,24 +108,16 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 func (h *AuthHandler) Profile(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	user, err := h.authService.GetProfile(c.Context(), userID)
 	if errors.Is(err, services.ErrUserNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "user not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "user not found")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewUserResponse(*user),
-	})
+	return dataResponse(c, fiber.StatusOK, dto.NewUserResponse(*user))
 }

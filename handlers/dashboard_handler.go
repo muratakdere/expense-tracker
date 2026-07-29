@@ -32,26 +32,18 @@ func NewDashboardHandler(dashboardService *services.DashboardService) *Dashboard
 func (h *DashboardHandler) Get(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	dashboard, err := h.dashboardService.Get(c.Context(), userID)
 	if errors.Is(err, services.ErrInvalidDashboardInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": newDashboardResponse(dashboard),
-	})
+	return dataResponse(c, fiber.StatusOK, newDashboardResponse(dashboard))
 }
 
 func newDashboardResponse(dashboard services.DashboardResult) dto.DashboardResponse {

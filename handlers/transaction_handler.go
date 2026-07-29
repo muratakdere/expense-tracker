@@ -36,16 +36,12 @@ func NewTransactionHandler(transactionService *services.TransactionService) *Tra
 func (h *TransactionHandler) Create(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	var request dto.CreateTransactionRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	transaction, err := h.transactionService.Create(c.Context(), services.CreateTransactionInput{
@@ -57,29 +53,19 @@ func (h *TransactionHandler) Create(c fiber.Ctx) error {
 		Type:        request.Type,
 	})
 	if errors.Is(err, services.ErrInvalidTransactionInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrTransactionCategoryNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "category not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "category not found")
 	}
 	if errors.Is(err, services.ErrTransactionCategoryTypeMismatch) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "category type does not match transaction type",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "category type does not match transaction type")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"data": dto.NewTransactionResponse(*transaction),
-	})
+	return dataResponse(c, fiber.StatusCreated, dto.NewTransactionResponse(*transaction))
 }
 
 // List godoc
@@ -104,9 +90,7 @@ func (h *TransactionHandler) Create(c fiber.Ctx) error {
 func (h *TransactionHandler) List(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	request := dto.ListTransactionsRequest{
@@ -132,25 +116,23 @@ func (h *TransactionHandler) List(c fiber.Ctx) error {
 		PageSize:   request.PageSize,
 	})
 	if errors.Is(err, services.ErrInvalidTransactionInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewTransactionResponses(result.Transactions),
-		"meta": dto.PaginationMeta{
+	return dataWithMetaResponse(
+		c,
+		fiber.StatusOK,
+		dto.NewTransactionResponses(result.Transactions),
+		dto.PaginationMeta{
 			Page:       result.Page,
 			PageSize:   result.PageSize,
 			Total:      result.Total,
 			TotalPages: result.TotalPages,
 		},
-	})
+	)
 }
 
 // Update godoc
@@ -171,23 +153,17 @@ func (h *TransactionHandler) List(c fiber.Ctx) error {
 func (h *TransactionHandler) Update(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	transactionID, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || transactionID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid transaction id",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid transaction id")
 	}
 
 	var request dto.UpdateTransactionRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
 	transaction, err := h.transactionService.Update(c.Context(), services.UpdateTransactionInput{
@@ -200,34 +176,22 @@ func (h *TransactionHandler) Update(c fiber.Ctx) error {
 		Type:          request.Type,
 	})
 	if errors.Is(err, services.ErrInvalidTransactionInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrTransactionNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "transaction not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "transaction not found")
 	}
 	if errors.Is(err, services.ErrTransactionCategoryNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "category not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "category not found")
 	}
 	if errors.Is(err, services.ErrTransactionCategoryTypeMismatch) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "category type does not match transaction type",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "category type does not match transaction type")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": dto.NewTransactionResponse(*transaction),
-	})
+	return dataResponse(c, fiber.StatusOK, dto.NewTransactionResponse(*transaction))
 }
 
 // Delete godoc
@@ -246,16 +210,12 @@ func (h *TransactionHandler) Update(c fiber.Ctx) error {
 func (h *TransactionHandler) Delete(c fiber.Ctx) error {
 	userID, ok := middleware.AuthenticatedUserID(c)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "unauthorized",
-		})
+		return errorResponse(c, fiber.StatusUnauthorized, "unauthorized")
 	}
 
 	transactionID, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || transactionID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid transaction id",
-		})
+		return errorResponse(c, fiber.StatusBadRequest, "invalid transaction id")
 	}
 
 	err = h.transactionService.Delete(c.Context(), services.DeleteTransactionInput{
@@ -263,22 +223,14 @@ func (h *TransactionHandler) Delete(c fiber.Ctx) error {
 		TransactionID: transactionID,
 	})
 	if errors.Is(err, services.ErrInvalidTransactionInput) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": err.Error(),
-		})
+		return errorResponse(c, fiber.StatusBadRequest, err.Error())
 	}
 	if errors.Is(err, services.ErrTransactionNotFound) {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "transaction not found",
-		})
+		return errorResponse(c, fiber.StatusNotFound, "transaction not found")
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return errorResponse(c, fiber.StatusInternalServerError, "internal server error")
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "transaction deleted successfully",
-	})
+	return messageResponse(c, fiber.StatusOK, "transaction deleted successfully")
 }
